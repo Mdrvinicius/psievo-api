@@ -9,9 +9,4 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
-
-  @Get('db-test')
-  getDbTime() {
-    return this.appService.getDbTime();
-  }
 }
