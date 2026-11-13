@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database/database.service';
@@ -61,6 +61,24 @@ export class AuthService {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
+    private tratarErroBanco(erro: any): any {        // <-- NOVO (metodo inteiro)
+    if (erro?.code === '23505') {
+      const constraint: string = erro.constraint ?? '';
+
+      if (constraint.includes('email')) {
+        return new ConflictException('Este email já está cadastrado');
+      }
+      if (constraint.includes('cpf')) {
+        return new ConflictException('Este CPF já está cadastrado');
+      }
+      if (constraint.includes('cnpj')) {
+        return new ConflictException('Este CNPJ já está cadastrado');
+      }
+      return new ConflictException('Já existe um registro com esses dados');
+    }
+    return erro;
+  }
+
     async cadastrarProfissional(dados: {
     nome: string;
     email: string;
@@ -107,7 +125,7 @@ export class AuthService {
       return profissionalResult.rows[0];
     } catch (erro) {
       await client.query('ROLLBACK');
-      throw erro;
+      throw this.tratarErroBanco(erro);     // <-- MUDOU     // <-- MUDOU (antes era "throw erro")
     } finally {
       client.release();
     }
@@ -155,7 +173,7 @@ export class AuthService {
       return pacienteResult.rows[0];
     } catch (erro) {
       await client.query('ROLLBACK');
-      throw erro;
+      throw this.tratarErroBanco(erro);
     } finally {
       client.release();
     }
@@ -221,7 +239,7 @@ export class AuthService {
       };
     } catch (erro) {
       await client.query('ROLLBACK');
-      throw erro;
+      throw this.tratarErroBanco(erro);
     } finally {
       client.release();
     }

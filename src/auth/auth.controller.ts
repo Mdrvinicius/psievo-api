@@ -40,7 +40,7 @@ export class AuthController {
     return this.authService.cadastrarPaciente(dados);
   }
 
-   @Post('cadastro/clinica')                                       
+  @Post('cadastro/clinica')                                       
   async cadastrarClinica(@Body() dados: CadastrarClinicaDto) {    
     return this.authService.cadastrarClinica(dados);              
   }
