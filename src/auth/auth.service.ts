@@ -112,4 +112,119 @@ export class AuthService {
       client.release();
     }
   }
+
+    async cadastrarPaciente(dados: {
+    nome: string;
+    email: string;
+    senha: string;
+    cpf: string;
+    data_nascimento: string;
+    telefone: string;
+  }): Promise<any> {
+    const senhaHash = await this.hashSenha(dados.senha);
+    const codigo = this.gerarCodigo();
+
+    const client = await this.db.getClient();
+
+    try {
+      await client.query('BEGIN');
+
+      const usuarioSql = `
+        INSERT INTO usuario (email, senha_hash, papel)
+        VALUES ($1, $2, 'PACIENTE')
+        RETURNING id
+      `;
+      const usuarioResult = await client.query(usuarioSql, [dados.email, senhaHash]);
+      const idUsuario = usuarioResult.rows[0].id;
+
+      const pacienteSql = `
+        INSERT INTO paciente (id_usuario, codigo, nome, cpf, data_nascimento, telefone)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, codigo, nome, data_nascimento, telefone, tipo
+      `;
+      const pacienteResult = await client.query(pacienteSql, [
+        idUsuario,
+        codigo,
+        dados.nome,
+        dados.cpf,
+        dados.data_nascimento,
+        dados.telefone,
+      ]);
+
+      await client.query('COMMIT');
+      return pacienteResult.rows[0];
+    } catch (erro) {
+      await client.query('ROLLBACK');
+      throw erro;
+    } finally {
+      client.release();
+    }
+  }
+
+
+    async cadastrarClinica(dados: {
+    nome: string;
+    email: string;
+    senha: string;
+    nomeClinica: string;
+    cnpj: string;
+    telefoneClinica?: string;
+  }): Promise<any> {
+    const senhaHash = await this.hashSenha(dados.senha);
+    const codigoClinica = this.gerarCodigo();
+
+    const client = await this.db.getClient();
+
+    try {
+      await client.query('BEGIN');
+
+      // 1) cria a CLINICA -> pega o id dela
+      const clinicaSql = `
+        INSERT INTO clinica (codigo, nome, cnpj, telefone)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id
+      `;
+      const clinicaResult = await client.query(clinicaSql, [
+        codigoClinica,
+        dados.nomeClinica,
+        dados.cnpj,
+        dados.telefoneClinica ?? null,
+      ]);
+      const idClinica = clinicaResult.rows[0].id;
+
+      // 2) cria o USUARIO (papel ADMIN) -> pega o id dele
+      const usuarioSql = `
+        INSERT INTO usuario (email, senha_hash, papel)
+        VALUES ($1, $2, 'ADMIN')
+        RETURNING id
+      `;
+      const usuarioResult = await client.query(usuarioSql, [dados.email, senhaHash]);
+      const idUsuario = usuarioResult.rows[0].id;
+
+      // 3) cria o ADMINISTRADOR -> liga usuario + clinica
+      const adminSql = `
+        INSERT INTO administrador (id_usuario, id_clinica, nome)
+        VALUES ($1, $2, $3)
+        RETURNING id, nome
+      `;
+      const adminResult = await client.query(adminSql, [
+        idUsuario,
+        idClinica,
+        dados.nome,
+      ]);
+
+      await client.query('COMMIT');
+      return {
+        administrador: adminResult.rows[0],
+        id_clinica: idClinica,
+        codigo_clinica: codigoClinica,
+      };
+    } catch (erro) {
+      await client.query('ROLLBACK');
+      throw erro;
+    } finally {
+      client.release();
+    }
+  }
+
 }

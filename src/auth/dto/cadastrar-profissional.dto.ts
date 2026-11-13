@@ -1,25 +1,13 @@
 import {
   IsString,
-  IsEmail,
-  MinLength,
   IsIn,
   IsOptional,
-  IsNotEmpty,     
+  IsNotEmpty,
   Length,
 } from 'class-validator';
+import { DadosAcessoDto } from './dados-acesso.dto';          // <-- NOVO
 
-export class CadastrarProfissionalDto {
-  @IsString()
-  @IsNotEmpty()
-  nome: string;
-
-  @IsEmail()
-  email: string;
-
-  @IsString()
-  @MinLength(8)
-  senha: string;
-
+export class CadastrarProfissionalDto extends DadosAcessoDto {   // <-- MUDOU (agora herda do base)
   @IsString()
   @Length(11, 11)
   cpf: string;

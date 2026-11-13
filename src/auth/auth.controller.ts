@@ -4,6 +4,8 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
 import { CadastrarProfissionalDto } from './dto/cadastrar-profissional.dto';
+import { CadastrarPacienteDto } from './dto/cadastrar-paciente.dto';
+import { CadastrarClinicaDto } from './dto/cadastrar-clinica.dto'; 
 
 @Controller('auth')
 export class AuthController {
@@ -29,7 +31,17 @@ export class AuthController {
 
 
     @Post('cadastro/profissional')
-  async cadastrarProfissional(@Body() dados: CadastrarProfissionalDto) {   // <-- MUDOU (o DTO no lugar do objeto cru)
+  async cadastrarProfissional(@Body() dados: CadastrarProfissionalDto) {   
     return this.authService.cadastrarProfissional(dados);
+  }
+
+  @Post('cadastro/paciente')
+  async cadastrarPaciente(@Body() dados: CadastrarPacienteDto) {
+    return this.authService.cadastrarPaciente(dados);
+  }
+
+   @Post('cadastro/clinica')                                       
+  async cadastrarClinica(@Body() dados: CadastrarClinicaDto) {    
+    return this.authService.cadastrarClinica(dados);              
   }
 }
