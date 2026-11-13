@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';          // <-- MUDOU (entrou "PoolClient")
 
 @Injectable()
 export class DatabaseService {
@@ -18,5 +18,9 @@ export class DatabaseService {
 
   query(text: string, params?: any[]) {
     return this.pool.query(text, params);
+  }
+
+  getClient(): Promise<PoolClient> {    // <-- NOVO (empresta uma conexao reservada do pool)
+    return this.pool.connect();         // <-- NOVO
   }
 }
