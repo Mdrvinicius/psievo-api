@@ -1,16 +1,16 @@
-import { IsString, IsNotEmpty, Length, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
 import { DadosAcessoDto } from './dados-acesso.dto';
+import { IsCNPJ } from '../../common/documento.validators';
 
 export class CadastrarClinicaDto extends DadosAcessoDto {
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'O nome da clínica é obrigatório' })
   nomeClinica: string;
 
-  @IsString()
-  @Length(14, 14)
+  @IsCNPJ({ message: 'CNPJ inválido' })     // <-- MUDOU (substituiu @IsString + @Length)
   cnpj: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'O telefone deve ser um texto' })
   telefoneClinica?: string;
 }

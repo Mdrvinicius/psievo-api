@@ -1,15 +1,16 @@
-import { IsString, IsNotEmpty, Length, IsDateString } from 'class-validator';
+import { IsString, IsNotEmpty, IsDateString } from 'class-validator';
 import { DadosAcessoDto } from './dados-acesso.dto';
+import { IsCPF } from '../../common/documento.validators';
 
 export class CadastrarPacienteDto extends DadosAcessoDto {
-  @IsString()
-  @Length(11, 11)
+  
+  @IsCPF({ message: 'CPF inválido' })     // <-- MUDOU (substituiu @IsString + @Length)
   cpf: string;
 
-  @IsDateString()
+  @IsDateString({}, { message: 'A data de nascimento deve estar no formato AAAA-MM-DD' })
   data_nascimento: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'O telefone é obrigatório' })
   telefone: string;
 }

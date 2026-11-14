@@ -1,29 +1,26 @@
-import {
-  IsString,
-  IsIn,
-  IsOptional,
-  IsNotEmpty,
-  Length,
+import { IsString, IsIn, IsOptional, IsNotEmpty, ValidateIf
 } from 'class-validator';
-import { DadosAcessoDto } from './dados-acesso.dto';          // <-- NOVO
+import { DadosAcessoDto } from './dados-acesso.dto';
+import { IsCPF } from '../../common/documento.validators' 
 
-export class CadastrarProfissionalDto extends DadosAcessoDto {   // <-- MUDOU (agora herda do base)
-  @IsString()
-  @Length(11, 11)
+export class CadastrarProfissionalDto extends DadosAcessoDto {   
+
+  @IsCPF({ message: 'CPF inválido' })     // <-- MUDOU (substituiu @IsString + @Length)
   cpf: string;
 
   @IsIn(['PSICOLOGO', 'PSIQUIATRA'])
   profissao: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'O registro no conselho é obrigatório' })
   registro: string;
 
-  @IsOptional()
-  @IsString()
+  @ValidateIf((o) => o.profissao === 'PSIQUIATRA')                      // <-- MUDOU (antes era @IsOptional)
+  @IsNotEmpty({ message: 'O RQE é obrigatório para psiquiatra' })        // <-- NOVO
+  @IsString({ message: 'O RQE deve ser um texto' })
   rqe?: string;
 
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'O telefone deve ser um texto' })
   telefone?: string;
 }

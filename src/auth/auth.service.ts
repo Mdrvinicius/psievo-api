@@ -61,6 +61,26 @@ export class AuthService {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
+    private async gerarCodigoUnico(tabela: string): Promise<string> {     // <-- NOVO (método inteiro)
+    const tabelasPermitidas = ['profissional', 'paciente', 'clinica'];
+    if (!tabelasPermitidas.includes(tabela)) {
+      throw new Error('Tabela inválida para geração de código');
+    }
+
+    for (let tentativa = 0; tentativa < 10; tentativa++) {
+      const codigo = this.gerarCodigo();
+      const resultado = await this.db.query(
+        `SELECT 1 FROM ${tabela} WHERE codigo = $1`,
+        [codigo],
+      );
+      if (resultado.rows.length === 0) {
+        return codigo;
+      }
+    }
+
+    throw new Error('Não foi possível gerar um código único');
+  }
+
     private tratarErroBanco(erro: any): any {        // <-- NOVO (metodo inteiro)
     if (erro?.code === '23505') {
       const constraint: string = erro.constraint ?? '';
@@ -90,7 +110,7 @@ export class AuthService {
     telefone?: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigo = this.gerarCodigo();
+    const codigo = await this.gerarCodigoUnico('profissional');     
 
     const client = await this.db.getClient();
 
@@ -140,7 +160,7 @@ export class AuthService {
     telefone: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigo = this.gerarCodigo();
+    const codigo = await this.gerarCodigoUnico('paciente');         
 
     const client = await this.db.getClient();
 
@@ -189,7 +209,7 @@ export class AuthService {
     telefoneClinica?: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigoClinica = this.gerarCodigo();
+    const codigoClinica = await this.gerarCodigoUnico('clinica');   
 
     const client = await this.db.getClient();
 
