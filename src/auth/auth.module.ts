@@ -1,14 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';        // <-- NOVO
+import { PassportModule } from '@nestjs/passport';        
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { JwtStrategy } from './jwt.strategy';             // <-- NOVO
+import { JwtStrategy } from './jwt.strategy'; 
+import { EmailModule } from '../email/email.module';
 
 @Module({
   imports: [
-    PassportModule,                                       // <-- NOVO
+    PassportModule,
+    EmailModule,                                       
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -19,6 +21,6 @@ import { JwtStrategy } from './jwt.strategy';             // <-- NOVO
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],                  // <-- MUDOU (entrou "JwtStrategy")
+  providers: [AuthService, JwtStrategy],                  
 })
 export class AuthModule {}

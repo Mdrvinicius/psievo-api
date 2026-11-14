@@ -1,7 +1,11 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto'
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database/database.service';
+import { ConfigService } from '@nestjs/config';
+import { EmailService } from '../email/email.service'; 
+
 
 @Injectable()
 export class AuthService {
@@ -10,6 +14,8 @@ export class AuthService {
   constructor(
     private readonly db: DatabaseService,
     private readonly jwtService: JwtService,
+    private readonly emailService: EmailService,
+    private readonly config: ConfigService,
   ) {}
 
   async hashSenha(senha: string): Promise<string> {
@@ -260,6 +266,86 @@ export class AuthService {
     } catch (erro) {
       await client.query('ROLLBACK');
       throw this.tratarErroBanco(erro);
+    } finally {
+      client.release();
+    }
+  }
+
+    async solicitarRecuperacao(email: string): Promise<void> {
+    // 1. procura o usuário pelo email
+    const usuarioResult = await this.db.query(
+      `SELECT id FROM usuario WHERE email = $1`,
+      [email],
+    );
+    const usuario = usuarioResult.rows[0];
+
+    // 2. se não existe, encerra em silêncio (a resposta genérica fica no controller)
+    if (!usuario) {
+      return;
+    }
+
+    // 3. gera o token PURO (vai no link) e o HASH (vai no banco)
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    // 4. validade de 1 hora
+    const expiraEm = new Date(Date.now() + 60 * 60 * 1000);
+
+    // 5. guarda o HASH no banco
+    await this.db.query(
+      `INSERT INTO token_recuperacao (id_usuario, token_hash, expira_em)
+       VALUES ($1, $2, $3)`,
+      [usuario.id, tokenHash, expiraEm],
+    );
+
+    // 6. monta o link com o token PURO e envia o e-mail
+    const frontUrl = this.config.get<string>('FRONTEND_URL');
+    const link = `${frontUrl}/trocar-senha?token=${token}`;
+    await this.emailService.enviarRecuperacaoSenha(email, link);
+  }
+
+  async trocarSenha(token: string, novaSenha: string): Promise<void> {
+    // 1. hasheia o token recebido (pra comparar com o hash guardado)
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    const client = await this.db.getClient();
+
+    try {
+      await client.query('BEGIN');
+
+      // 2. busca um token válido: hash igual, não usado, não expirado
+      const tokenSql = `
+        SELECT id, id_usuario
+        FROM token_recuperacao
+        WHERE token_hash = $1
+          AND usado = false
+          AND expira_em > now()
+      `;
+      const tokenResult = await client.query(tokenSql, [tokenHash]);
+      const registro = tokenResult.rows[0];
+
+      // 3. não achou (ou inválido/expirado/usado) -> erro
+      if (!registro) {
+        throw new BadRequestException('Link de recuperação inválido ou expirado');
+      }
+
+      // 4. hasheia a nova senha e atualiza o usuário
+      const senhaHash = await this.hashSenha(novaSenha);
+      await client.query(
+        `UPDATE usuario SET senha_hash = $1 WHERE id = $2`,
+        [senhaHash, registro.id_usuario],
+      );
+
+      // 5. marca o token como usado (uso único)
+      await client.query(
+        `UPDATE token_recuperacao SET usado = true WHERE id = $1`,
+        [registro.id],
+      );
+
+      await client.query('COMMIT');
+    } catch (erro) {
+      await client.query('ROLLBACK');
+      throw erro;
     } finally {
       client.release();
     }
