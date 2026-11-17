@@ -31,16 +31,30 @@ export class VinculoService {
 
     // 3. confere se ja existe vinculo SOLICITADO ou ATIVO com esse profissional
     const existente = await this.db.query(
-      `SELECT id FROM vinculo
-       WHERE id_paciente = $1 AND id_profissional = $2
-         AND status IN ('SOLICITADO', 'ATIVO')`,
+      `SELECT id, status FROM vinculo
+       WHERE id_paciente = $1 AND id_profissional = $2`,
       [paciente.id, idProfissional],
     );
-    if (existente.rows[0]) {
+    const vinculo = existente.rows[0];
+
+    // 3a. se ja existe e esta SOLICITADO ou ATIVO -> bloqueia
+    if (vinculo && (vinculo.status === 'SOLICITADO' || vinculo.status === 'ATIVO')) {
       throw new ConflictException('Você já tem uma solicitação com este profissional');
     }
 
-    // 4. cria o vinculo com status SOLICITADO
+    // 3b. se existe mas foi RECUSADO ou ENCERRADO -> reaproveita a linha
+    if (vinculo) {
+      const reaberto = await this.db.query(
+        `UPDATE vinculo
+         SET status = 'SOLICITADO', data_solicitacao = now(), data_resposta = NULL
+         WHERE id = $1
+         RETURNING id, status, data_solicitacao`,
+        [vinculo.id],
+      );
+      return reaberto.rows[0];
+    }
+
+    // 4. nao existe nenhum -> cria um novo
     const resultado = await this.db.query(
       `INSERT INTO vinculo (id_paciente, id_profissional)
        VALUES ($1, $2)
