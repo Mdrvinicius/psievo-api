@@ -22,10 +22,10 @@ export class AuthController {
     return this.authService.login(dados.email, dados.senha);
   }
 
-  @UseGuards(JwtAuthGuard)
+    @UseGuards(JwtAuthGuard)
   @Get('me')
   async me(@Request() req: any) {
-    return req.user;
+    return this.authService.buscarMeusDados(req.user.userId);   // <-- MUDOU (antes era "return req.user")
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

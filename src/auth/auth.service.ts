@@ -1,11 +1,16 @@
-import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import * as crypto from 'crypto'
+import * as crypto from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database/database.service';
 import { ConfigService } from '@nestjs/config';
-import { EmailService } from '../email/email.service'; 
-
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class AuthService {
@@ -26,7 +31,11 @@ export class AuthService {
     return bcrypt.compare(senha, hash);
   }
 
-  async criarUsuario(email: string, senha: string, papel: string): Promise<any> {
+  async criarUsuario(
+    email: string,
+    senha: string,
+    papel: string,
+  ): Promise<any> {
     const senhaHash = await this.hashSenha(senha);
 
     const sql = `
@@ -67,7 +76,8 @@ export class AuthService {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
-    private async gerarCodigoUnico(tabela: string): Promise<string> {     // <-- NOVO (método inteiro)
+  private async gerarCodigoUnico(tabela: string): Promise<string> {
+    // <-- NOVO (método inteiro)
     const tabelasPermitidas = ['profissional', 'paciente', 'clinica'];
     if (!tabelasPermitidas.includes(tabela)) {
       throw new Error('Tabela inválida para geração de código');
@@ -87,7 +97,8 @@ export class AuthService {
     throw new Error('Não foi possível gerar um código único');
   }
 
-    private tratarErroBanco(erro: any): any {        // <-- NOVO (metodo inteiro)
+  private tratarErroBanco(erro: any): any {
+    // <-- NOVO (metodo inteiro)
     if (erro?.code === '23505') {
       const constraint: string = erro.constraint ?? '';
 
@@ -105,7 +116,7 @@ export class AuthService {
     return erro;
   }
 
-    async cadastrarProfissional(dados: {
+  async cadastrarProfissional(dados: {
     nome: string;
     email: string;
     senha: string;
@@ -116,7 +127,7 @@ export class AuthService {
     telefone?: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigo = await this.gerarCodigoUnico('profissional');     
+    const codigo = await this.gerarCodigoUnico('profissional');
 
     const client = await this.db.getClient();
 
@@ -128,7 +139,10 @@ export class AuthService {
         VALUES ($1, $2, 'PROFISSIONAL')
         RETURNING id
       `;
-      const usuarioResult = await client.query(usuarioSql, [dados.email, senhaHash]);
+      const usuarioResult = await client.query(usuarioSql, [
+        dados.email,
+        senhaHash,
+      ]);
       const idUsuario = usuarioResult.rows[0].id;
 
       const profissionalSql = `
@@ -151,13 +165,13 @@ export class AuthService {
       return profissionalResult.rows[0];
     } catch (erro) {
       await client.query('ROLLBACK');
-      throw this.tratarErroBanco(erro);     // <-- MUDOU     // <-- MUDOU (antes era "throw erro")
+      throw this.tratarErroBanco(erro); // <-- MUDOU     // <-- MUDOU (antes era "throw erro")
     } finally {
       client.release();
     }
   }
 
-    async cadastrarPaciente(dados: {
+  async cadastrarPaciente(dados: {
     nome: string;
     email: string;
     senha: string;
@@ -166,7 +180,7 @@ export class AuthService {
     telefone: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigo = await this.gerarCodigoUnico('paciente');         
+    const codigo = await this.gerarCodigoUnico('paciente');
 
     const client = await this.db.getClient();
 
@@ -178,7 +192,10 @@ export class AuthService {
         VALUES ($1, $2, 'PACIENTE')
         RETURNING id
       `;
-      const usuarioResult = await client.query(usuarioSql, [dados.email, senhaHash]);
+      const usuarioResult = await client.query(usuarioSql, [
+        dados.email,
+        senhaHash,
+      ]);
       const idUsuario = usuarioResult.rows[0].id;
 
       const pacienteSql = `
@@ -205,8 +222,7 @@ export class AuthService {
     }
   }
 
-
-    async cadastrarClinica(dados: {
+  async cadastrarClinica(dados: {
     nome: string;
     email: string;
     senha: string;
@@ -215,7 +231,7 @@ export class AuthService {
     telefoneClinica?: string;
   }): Promise<any> {
     const senhaHash = await this.hashSenha(dados.senha);
-    const codigoClinica = await this.gerarCodigoUnico('clinica');   
+    const codigoClinica = await this.gerarCodigoUnico('clinica');
 
     const client = await this.db.getClient();
 
@@ -242,7 +258,10 @@ export class AuthService {
         VALUES ($1, $2, 'ADMIN')
         RETURNING id
       `;
-      const usuarioResult = await client.query(usuarioSql, [dados.email, senhaHash]);
+      const usuarioResult = await client.query(usuarioSql, [
+        dados.email,
+        senhaHash,
+      ]);
       const idUsuario = usuarioResult.rows[0].id;
 
       // 3) cria o ADMINISTRADOR -> liga usuario + clinica
@@ -271,7 +290,7 @@ export class AuthService {
     }
   }
 
-    async solicitarRecuperacao(email: string): Promise<void> {
+  async solicitarRecuperacao(email: string): Promise<void> {
     // 1. procura o usuário pelo email
     const usuarioResult = await this.db.query(
       `SELECT id FROM usuario WHERE email = $1`,
@@ -326,15 +345,17 @@ export class AuthService {
 
       // 3. não achou (ou inválido/expirado/usado) -> erro
       if (!registro) {
-        throw new BadRequestException('Link de recuperação inválido ou expirado');
+        throw new BadRequestException(
+          'Link de recuperação inválido ou expirado',
+        );
       }
 
       // 4. hasheia a nova senha e atualiza o usuário
       const senhaHash = await this.hashSenha(novaSenha);
-      await client.query(
-        `UPDATE usuario SET senha_hash = $1 WHERE id = $2`,
-        [senhaHash, registro.id_usuario],
-      );
+      await client.query(`UPDATE usuario SET senha_hash = $1 WHERE id = $2`, [
+        senhaHash,
+        registro.id_usuario,
+      ]);
 
       // 5. marca o token como usado (uso único)
       await client.query(
@@ -351,4 +372,46 @@ export class AuthService {
     }
   }
 
+  async buscarMeusDados(idUsuario: string): Promise<any> {
+    // 1. pega o papel e o email da tabela usuario
+    const usuarioResult = await this.db.query(
+      `SELECT papel, email FROM usuario WHERE id = $1`,
+      [idUsuario],
+    );
+    const usuario = usuarioResult.rows[0];
+    if (!usuario) {
+      throw new NotFoundException('Usuário não encontrado');
+    }
+
+    // 2. escolhe a tabela de perfil conforme o papel
+    let tabelaPerfil: string;
+    if (usuario.papel === 'PACIENTE') {
+      tabelaPerfil = 'paciente';
+    } else if (usuario.papel === 'PROFISSIONAL') {
+      tabelaPerfil = 'profissional';
+    } else {
+      tabelaPerfil = 'administrador';
+    }
+
+    // 3. busca o nome na tabela de perfil certa
+    const colunas =
+      usuario.papel === 'PROFISSIONAL' ? 'id, nome, profissao' : 'id, nome'; // <-- MUDOU
+    const perfilResult = await this.db.query(
+      `SELECT ${colunas} FROM ${tabelaPerfil} WHERE id_usuario = $1`, // <-- MUDOU (usa ${colunas})
+      [idUsuario],
+    );
+    const perfil = perfilResult.rows[0];
+    if (!perfil) {
+      throw new NotFoundException('Perfil não encontrado');
+    }
+
+    // 4. monta a resposta com os dados que o front precisa
+    return {
+      id: perfil.id,
+      nome: perfil.nome,
+      email: usuario.email,
+      papel: usuario.papel,
+      profissao: perfil.profissao ?? null,
+    };
+  }
 }
