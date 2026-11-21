@@ -39,5 +39,34 @@ export class VinculoController {
       dados.acao as 'ACEITAR' | 'RECUSAR',                      
     );                                                          
   }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)       // <-- NOVO
+  @Roles('ADMIN')                            // <-- NOVO (só a clínica solicita)
+  @Post('clinica')                           // <-- NOVO
+  async solicitarClinica(@Request() req: any, @Body() dados: SolicitarVinculoDto) {   // <-- NOVO
+    return this.vinculoService.solicitarClinica(req.user.userId, dados.idProfissional);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
+  @Roles('PROFISSIONAL')                            // <-- NOVO
+  @Get('solicitacoes-clinica')                      // <-- NOVO
+  async listarSolicitacoesClinica(@Request() req: any) {   // <-- NOVO
+    return this.vinculoService.listarSolicitacoesClinica(req.user.userId);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)                    // <-- NOVO
+  @Roles('PROFISSIONAL')                                  // <-- NOVO
+  @Patch('clinica/:id/responder')                         // <-- NOVO
+  async responderClinica(                                 // <-- NOVO
+    @Request() req: any,                                  // <-- NOVO
+    @Param('id') idVinculo: string,                       // <-- NOVO
+    @Body() dados: ResponderVinculoDto,                   // <-- NOVO
+  ) {                                                      // <-- NOVO
+    return this.vinculoService.responderClinica(          // <-- NOVO
+      req.user.userId,                                    // <-- NOVO
+      idVinculo,                                          // <-- NOVO
+      dados.acao as 'ACEITAR' | 'RECUSAR',                // <-- NOVO
+    );                                                     // <-- NOVO
+  }
   
 }
