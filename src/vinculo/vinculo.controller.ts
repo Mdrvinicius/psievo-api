@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { ResponderVinculoDto } from './dto/responder-vinculo.dto';
+import { SituacaoVinculoDto } from './dto/situacao-vinculo.dto'; 
 
 @Controller('vinculos')
 export class VinculoController {
@@ -67,6 +68,35 @@ export class VinculoController {
       idVinculo,                                          // <-- NOVO
       dados.acao as 'ACEITAR' | 'RECUSAR',                // <-- NOVO
     );                                                     // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
+  @Roles('PACIENTE')                                // <-- NOVO
+  @Get('meus-profissionais')                        // <-- NOVO
+  async meusProfissionais(@Request() req: any) {    // <-- NOVO
+    return this.vinculoService.meusProfissionais(req.user.userId);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                          // <-- NOVO
+  @Get('clinica/meus-profissionais')                       // <-- NOVO
+  async meusProfissionaisClinica(@Request() req: any) {    // <-- NOVO
+    return this.vinculoService.meusProfissionaisClinica(req.user.userId);   // <-- NOVO
+  }
+
+   @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                          // <-- NOVO (só a clínica)
+  @Patch('clinica/:id/situacao')                           // <-- NOVO
+  async situacaoVinculo(                                   // <-- NOVO
+    @Request() req: any,                                   // <-- NOVO
+    @Param('id') idVinculo: string,                        // <-- NOVO
+    @Body() dados: SituacaoVinculoDto,                     // <-- NOVO
+  ) {                                                       // <-- NOVO
+    return this.vinculoService.inativarOuReativar(         // <-- NOVO
+      req.user.userId,                                     // <-- NOVO
+      idVinculo,                                           // <-- NOVO
+      dados.acao as 'INATIVAR' | 'REATIVAR',               // <-- NOVO
+    );                                                      // <-- NOVO
   }
   
 }

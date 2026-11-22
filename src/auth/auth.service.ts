@@ -405,6 +405,19 @@ export class AuthService {
       throw new NotFoundException('Perfil não encontrado');
     }
 
+        // busca o nome da clinica, so para ADMIN
+    let nomeClinica: string | null = null;                              // <-- NOVO
+    if (usuario.papel === 'ADMIN') {                                    // <-- NOVO
+      const clinicaResult = await this.db.query(                        // <-- NOVO
+        `SELECT c.nome
+         FROM clinica c
+         JOIN administrador a ON a.id_clinica = c.id
+         WHERE a.id_usuario = $1`,
+        [idUsuario],
+      );
+      nomeClinica = clinicaResult.rows[0]?.nome ?? null;                // <-- NOVO
+    }
+
     // 4. monta a resposta com os dados que o front precisa
     return {
       id: perfil.id,
@@ -412,6 +425,7 @@ export class AuthService {
       email: usuario.email,
       papel: usuario.papel,
       profissao: perfil.profissao ?? null,
+      nomeClinica: nomeClinica,     
     };
   }
 }

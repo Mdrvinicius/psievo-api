@@ -252,4 +252,110 @@ export class VinculoService {
     return resultado.rows[0];
   }
 
+    async meusProfissionais(idUsuario: string): Promise<any[]> {
+    // 1. traduz o usuario logado -> id do paciente
+    const pacienteResult = await this.db.query(
+      `SELECT id FROM paciente WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const paciente = pacienteResult.rows[0];
+    if (!paciente) {
+      throw new NotFoundException('Paciente não encontrado');
+    }
+
+    // 2. lista os vinculos ATIVO ou SOLICITADO, com dados do profissional
+    const resultado = await this.db.query(
+      `SELECT
+         v.id AS id_vinculo,
+         v.status,
+         pr.id AS id_profissional,
+         pr.nome,
+         pr.registro,
+         pr.rqe,
+         pr.profissao
+       FROM vinculo v
+       JOIN profissional pr ON pr.id = v.id_profissional
+       WHERE v.id_paciente = $1 AND v.status IN ('ATIVO', 'SOLICITADO')
+       ORDER BY pr.nome`,
+      [paciente.id],
+    );
+    return resultado.rows;
+  }
+
+    async meusProfissionaisClinica(idUsuario: string): Promise<any[]> {
+    // 1. traduz o usuario logado -> id da clinica (via administrador)
+    const adminResult = await this.db.query(
+      `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const admin = adminResult.rows[0];
+    if (!admin) {
+      throw new NotFoundException('Clínica não encontrada');
+    }
+
+    // 2. lista os vinculos ATIVO ou SOLICITADO, com dados do profissional
+    const resultado = await this.db.query(
+      `SELECT
+         pc.id AS id_vinculo,
+         pc.status,
+         pr.id AS id_profissional,
+         pr.nome,
+         pr.registro,
+         pr.rqe,
+         pr.profissao
+       FROM profissional_clinica pc
+       JOIN profissional pr ON pr.id = pc.id_profissional
+       WHERE pc.id_clinica = $1 AND pc.status IN ('ATIVO', 'SOLICITADO', 'INATIVO')
+       ORDER BY pr.nome`,
+      [admin.id_clinica],
+    );
+    return resultado.rows;
+  }
+
+    async inativarOuReativar(
+    idUsuario: string,
+    idVinculo: string,
+    acao: 'INATIVAR' | 'REATIVAR',
+  ): Promise<any> {
+    // 1. traduz o usuario logado -> id da clinica
+    const adminResult = await this.db.query(
+      `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const admin = adminResult.rows[0];
+    if (!admin) {
+      throw new NotFoundException('Clínica não encontrada');
+    }
+
+    // 2. busca o vinculo e confere que é dessa clinica
+    const vinculoResult = await this.db.query(
+      `SELECT id, status FROM profissional_clinica
+       WHERE id = $1 AND id_clinica = $2`,
+      [idVinculo, admin.id_clinica],
+    );
+    const vinculo = vinculoResult.rows[0];
+    if (!vinculo) {
+      throw new NotFoundException('Vínculo não encontrado');
+    }
+
+    // 3. confere se o estado atual permite a acao
+    if (acao === 'INATIVAR' && vinculo.status !== 'ATIVO') {
+      throw new ConflictException('Só é possível inativar um vínculo ativo');
+    }
+    if (acao === 'REATIVAR' && vinculo.status !== 'INATIVO') {
+      throw new ConflictException('Só é possível reativar um vínculo inativo');
+    }
+
+    // 4. define o novo status e atualiza
+    const novoStatus = acao === 'INATIVAR' ? 'INATIVO' : 'ATIVO';
+    const resultado = await this.db.query(
+      `UPDATE profissional_clinica
+       SET status = $1
+       WHERE id = $2
+       RETURNING id, status`,
+      [novoStatus, idVinculo],
+    );
+    return resultado.rows[0];
+  }
+
 }
