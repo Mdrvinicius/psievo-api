@@ -8,9 +8,10 @@ import { EmailModule } from './email/email.module';
 import { ProfissionalModule } from './profissional/profissional.module';
 import { VinculoModule } from './vinculo/vinculo.module';
 import { DisponibilidadeModule } from './disponibilidade/disponibilidade.module';
+import { AgendamentoModule } from './agendamento/agendamento.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, EmailModule, ProfissionalModule, VinculoModule, DisponibilidadeModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, EmailModule, ProfissionalModule, VinculoModule, DisponibilidadeModule, AgendamentoModule],
   controllers: [AppController],
   providers: [AppService],
 })

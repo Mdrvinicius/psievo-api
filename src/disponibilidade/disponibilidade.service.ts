@@ -327,6 +327,53 @@ export class DisponibilidadeService {
     };
   }
 
+    // gera os blocos de UM dia de UM profissional, com o estado de cada um.
+  // Usado tanto internamente quanto por outros modulos (ex.: agendamento).
+  async horariosDoDia(idProfissional: string, data: string): Promise<any[]> {
+    // 1. pega a regra daquele dia da semana
+    const diaSemana = this.diaSemanaDe(data);
+    const regraResult = await this.db.query(
+      `SELECT * FROM disponibilidade WHERE id_profissional = $1 AND dia_semana = $2`,
+      [idProfissional, diaSemana],
+    );
+    const regra = regraResult.rows[0];
+    if (!regra) {
+      return []; // sem expediente nesse dia -> sem horarios
+    }
+
+    // 2. busca os agendamentos ativos e os bloqueios DAQUELE dia
+    const agendResult = await this.db.query(
+      `SELECT hora_inicio FROM agendamento
+       WHERE id_profissional = $1 AND data = $2
+         AND status IN ('AGENDADO', 'CONFIRMADO', 'REALIZADO')`,
+      [idProfissional, data],
+    );
+    const horasAgendadas = agendResult.rows.map((a) => a.hora_inicio);
+
+    const bloqResult = await this.db.query(
+      `SELECT hora_inicio FROM bloqueio_horario
+       WHERE id_profissional = $1 AND data = $2`,
+      [idProfissional, data],
+    );
+    const horasBloqueadas = bloqResult.rows.map((b) => b.hora_inicio);
+
+    // 3. gera os blocos e marca cada um como disponivel ou nao
+    const blocos = this.gerarBlocosDoDia(regra).map((bloco) => {
+      const ocupado =
+        bloco.estado === 'FECHADO' ||                       // almoco
+        horasAgendadas.includes(bloco.hora_inicio) ||        // agendado
+        horasBloqueadas.includes(bloco.hora_inicio);         // bloqueado
+
+      return {
+        hora_inicio: bloco.hora_inicio,
+        hora_fim: bloco.hora_fim,
+        disponivel: !ocupado,
+      };
+    });
+
+    return blocos;
+  }
+
 
   
 }
