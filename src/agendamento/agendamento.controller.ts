@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, Param, Patch, UseGuards, Request } from '@nestjs/common';
 import { AgendamentoService } from './agendamento.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
-import { CriarAgendamentoDto } from './dto/criar-agendamento.dto'; 
+import { CriarAgendamentoDto } from './dto/criar-agendamento.dto';
+import { ResponderAgendamentoDto } from './dto/responder-agendamento.dto';
 
 @Controller('agendamento')
 export class AgendamentoController {
@@ -26,5 +27,27 @@ export class AgendamentoController {
   @Post()                                    // <-- NOVO
   async criar(@Request() req: any, @Body() dados: CriarAgendamentoDto) {   // <-- NOVO
     return this.agendamentoService.criar(req.user.userId, dados);   // <-- NOVO
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('PROFISSIONAL')                                   // <-- NOVO
+  @Patch(':id/responder')                                 // <-- NOVO
+  async responder(                                        // <-- NOVO
+    @Request() req: any,                                  // <-- NOVO
+    @Param('id') idAgendamento: string,                   // <-- NOVO
+    @Body() dados: ResponderAgendamentoDto,               // <-- NOVO
+  ) {                                                      // <-- NOVO
+    return this.agendamentoService.responder(             // <-- NOVO
+      req.user.userId,                                    // <-- NOVO
+      idAgendamento,                                      // <-- NOVO
+      dados.acao,                                         // <-- NOVO
+    );                                                     // <-- NOVO
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)       // <-- NOVO
+  @Roles('PROFISSIONAL')                     // <-- NOVO
+  @Get('pendentes')                          // <-- NOVO
+  async pendentes(@Request() req: any) {     // <-- NOVO
+    return this.agendamentoService.pendentes(req.user.userId);   // <-- NOVO
   }
 }

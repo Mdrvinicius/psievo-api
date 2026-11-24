@@ -189,7 +189,7 @@ export class DisponibilidadeService {
     const regras = regrasResult.rows;
 
     const agendResult = await this.db.query(
-      `SELECT a.data::text, a.hora_inicio, a.status, p.nome AS nome_paciente
+      `SELECT a.id, a.data::text, a.hora_inicio, a.status, p.nome AS nome_paciente
        FROM agendamento a
        JOIN paciente p ON p.id = a.id_paciente
        WHERE a.id_profissional = $1
@@ -227,6 +227,7 @@ export class DisponibilidadeService {
           return {
             ...bloco,
             estado: 'AGENDADO',
+            id_agendamento: agend.id,
             paciente: agend.nome_paciente,
             status_agendamento: agend.status,
           };

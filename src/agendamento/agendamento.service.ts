@@ -95,4 +95,68 @@ export class AgendamentoService {
   }
 
 
+    async responder(
+    idUsuario: string,
+    idAgendamento: string,
+    acao: 'CONFIRMAR' | 'RECUSAR',
+  ): Promise<any> {
+    // 1. traduz o usuario logado -> id do profissional
+    const profResult = await this.db.query(
+      `SELECT id FROM profissional WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const profissional = profResult.rows[0];
+    if (!profissional) {
+      throw new NotFoundException('Profissional não encontrado');
+    }
+
+    // 2. busca o agendamento e confere que é desse profissional e esta PENDENTE
+    const agendResult = await this.db.query(
+      `SELECT id, status FROM agendamento
+       WHERE id = $1 AND id_profissional = $2`,
+      [idAgendamento, profissional.id],
+    );
+    const agendamento = agendResult.rows[0];
+    if (!agendamento) {
+      throw new NotFoundException('Agendamento não encontrado');
+    }
+    if (agendamento.status !== 'AGENDADO') {
+      throw new ConflictException('Este agendamento já foi respondido');
+    }
+
+    // 3. define o novo status e atualiza
+    const novoStatus = acao === 'CONFIRMAR' ? 'CONFIRMADO' : 'CANCELADO';
+    const resultado = await this.db.query(
+      `UPDATE agendamento SET status = $1 WHERE id = $2
+       RETURNING id, data::text, hora_inicio, status`,
+      [novoStatus, idAgendamento],
+    );
+    return resultado.rows[0];
+  }
+
+
+    async pendentes(idUsuario: string): Promise<any[]> {
+    // 1. traduz o usuario logado -> id do profissional
+    const profResult = await this.db.query(
+      `SELECT id FROM profissional WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const profissional = profResult.rows[0];
+    if (!profissional) {
+      throw new NotFoundException('Profissional não encontrado');
+    }
+
+    // 2. lista os agendamentos PENDENTES (AGENDADO) com o nome do paciente
+    const resultado = await this.db.query(
+      `SELECT a.id, a.data::text, a.hora_inicio, a.hora_fim, p.nome AS nome_paciente
+       FROM agendamento a
+       JOIN paciente p ON p.id = a.id_paciente
+       WHERE a.id_profissional = $1 AND a.status = 'AGENDADO'
+       ORDER BY a.data, a.hora_inicio`,
+      [profissional.id],
+    );
+    return resultado.rows;
+  }
+
+
 }
