@@ -50,4 +50,11 @@ export class AgendamentoController {
   async pendentes(@Request() req: any) {     // <-- NOVO
     return this.agendamentoService.pendentes(req.user.userId);   // <-- NOVO
   }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('PROFISSIONAL')
+  @Get('agenda')
+  async agenda(@Request() req: any, @Query('data') data?: string) {
+    return this.agendamentoService.agendaDoProfissional(req.user.userId, data);
+  }
 }

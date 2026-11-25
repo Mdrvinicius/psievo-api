@@ -158,5 +158,59 @@ export class AgendamentoService {
     return resultado.rows;
   }
 
+    async agendaDoProfissional(idUsuario: string, data?: string): Promise<any[]> {
+    // 1. traduz o usuario logado -> id do profissional
+    const profResult = await this.db.query(
+      `SELECT id FROM profissional WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const profissional = profResult.rows[0];
+    if (!profissional) {
+      throw new NotFoundException('Profissional não encontrado');
+    }
+
+    // 2. monta o filtro de data dinamicamente
+    const condicoes: string[] = [
+      `a.id_profissional = $1`,
+      `a.status IN ('AGENDADO', 'CONFIRMADO', 'REALIZADO')`,
+    ];
+    const valores: any[] = [profissional.id];
+    let i = 2;
+
+    if (data) {
+      // dia especifico
+      condicoes.push(`a.data = $${i}`);
+      valores.push(data);
+      i++;
+    } else {
+      // sem filtro: de hoje pra frente
+      condicoes.push(`a.data >= CURRENT_DATE`);
+    }
+
+    // 3. busca, com o nome do paciente e o nome da clinica (ou "Autonomo")
+    const sql = `
+      SELECT
+        a.id,
+        a.data::text,
+        a.hora_inicio,
+        a.hora_fim,
+        a.status,
+        p.nome AS nome_paciente,
+        c.nome AS nome_clinica
+      FROM agendamento a
+      JOIN paciente p ON p.id = a.id_paciente
+      LEFT JOIN clinica c ON c.id = a.id_clinica
+      WHERE ${condicoes.join(' AND ')}
+      ORDER BY a.data, a.hora_inicio
+    `;
+    const resultado = await this.db.query(sql, valores);
+
+    // 4. "Autonomo" quando nao veio de clinica
+    return resultado.rows.map((r) => ({
+      ...r,
+      origem: r.nome_clinica ?? 'Autônomo',
+    }));
+  }
+
 
 }
