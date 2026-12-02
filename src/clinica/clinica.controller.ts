@@ -1,4 +1,4 @@
-import { Controller, Post, Patch, Param, Body, Get, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Patch, Delete, Param, Body, Get, Query, UseGuards, Request } from '@nestjs/common';
 import { ClinicaService } from './clinica.service';
 import { SolicitarVinculoClinicaDto } from './dto/solicitar-vinculo-clinica.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { BuscarClinicasDto } from './dto/buscar-clinicas.dto';
 import { ResponderVinculoClinicaDto } from './dto/responder-vinculo-clinica.dto';
+import { ListarPacientesDto } from './dto/listar-pacientes.dto';
+import { AtribuirProfissionalDto } from './dto/atribuir-profissional.dto'; 
 
 @Controller('clinica')
 export class ClinicaController {
@@ -45,6 +47,58 @@ export class ClinicaController {
       idVinculo,                                          // <-- NOVO
       dados.acao,                                         // <-- NOVO
     );                                                     // <-- NOVO
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
+  @Roles('ADMIN')                                  // <-- NOVO (a clínica vê seus pacientes)
+  @Get('pacientes')                                // <-- NOVO
+  async pacientes(@Request() req: any, @Query() filtros: ListarPacientesDto) {   // <-- NOVO
+    return this.clinicaService.pacientes(req.user.userId, filtros);   // <-- NOVO
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                         // <-- NOVO
+  @Get('pacientes/:id')                                   // <-- NOVO
+  async detalhesPaciente(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
+    return this.clinicaService.detalhesPaciente(req.user.userId, idPaciente);   // <-- NOVO
+  }
+
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Post('pacientes/:id/atribuir')
+  async atribuir(
+    @Request() req: any,
+    @Param('id') idPaciente: string,
+    @Body() dados: AtribuirProfissionalDto,
+  ) {
+    return this.clinicaService.atribuirProfissional(
+      req.user.userId,
+      dados.idProfissional,
+      idPaciente,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                         // <-- NOVO
+  @Delete('atribuicoes/:id')                              // <-- NOVO
+  async removerAtribuicao(@Request() req: any, @Param('id') idAtribuicao: string) {   // <-- NOVO
+    return this.clinicaService.removerAtribuicao(req.user.userId, idAtribuicao);   // <-- NOVO
+  }
+
+  // desvincular um paciente da clinica (o :id é o id do PACIENTE)
+  @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                         // <-- NOVO
+  @Delete('pacientes/:id/vinculo')                        // <-- NOVO
+  async desvincular(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
+    return this.clinicaService.desvincularPaciente(req.user.userId, idPaciente);   // <-- NOVO
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
+  @Roles('PACIENTE')                               // <-- NOVO (o paciente vê suas clínicas)
+  @Get('minhas')                                   // <-- NOVO
+  async minhasClinicas(@Request() req: any) {      // <-- NOVO
+    return this.clinicaService.minhasClinicas(req.user.userId);   // <-- NOVO
   }
 
 
