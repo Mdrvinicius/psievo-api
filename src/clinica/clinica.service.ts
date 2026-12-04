@@ -108,7 +108,7 @@ export class ClinicaService {
 
     // 2. lista as solicitacoes PENDENTES de pacientes para essa clinica
     const resultado = await this.db.query(
-      `SELECT pc.id, pc.data_solicitacao, p.nome AS nome_paciente
+      `SELECT pc.id, pc.data_solicitacao, p.nome AS nome_paciente, p.codigo AS codigo_paciente
        FROM paciente_clinica pc
        JOIN paciente p ON p.id = pc.id_paciente
        WHERE pc.id_clinica = $1 AND pc.status = 'SOLICITADO'
