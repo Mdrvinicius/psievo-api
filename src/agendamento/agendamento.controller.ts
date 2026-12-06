@@ -17,8 +17,14 @@ export class AgendamentoController {
     @Request() req: any,
     @Query('idProfissional') idProfissional: string,
     @Query('data') data: string,
+    @Query('idClinica') idClinica?: string,   // <-- NOVO (opcional: so vem quando for pela clinica)
   ) {
-    return this.agendamentoService.horariosDisponiveis(req.user.userId, idProfissional, data);
+    return this.agendamentoService.horariosDisponiveis(
+      req.user.userId,
+      idProfissional,
+      data,
+      idClinica || null,   // <-- MUDOU (antes passava so 3 args; agora manda o contexto)
+    );
   }
 
 

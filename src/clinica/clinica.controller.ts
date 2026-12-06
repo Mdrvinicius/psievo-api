@@ -74,8 +74,8 @@ export class ClinicaController {
   ) {
     return this.clinicaService.atribuirProfissional(
       req.user.userId,
-      dados.idProfissional,
-      idPaciente,
+      idPaciente,              // <-- MUDOU (estava dados.idProfissional)
+      dados.idProfissional,    // <-- MUDOU (estava idPaciente)
     );
   }
 
@@ -101,5 +101,12 @@ export class ClinicaController {
     return this.clinicaService.minhasClinicas(req.user.userId);   // <-- NOVO
   }
 
+
+   @UseGuards(JwtAuthGuard, RolesGuard)                              // <-- NOVO
+  @Roles('ADMIN')                                                  // <-- NOVO
+  @Get('pacientes/:id/consultas')                                  // <-- NOVO
+  async consultasPaciente(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
+    return this.clinicaService.consultasPaciente(req.user.userId, idPaciente);   // <-- NOVO
+  }
 
 }

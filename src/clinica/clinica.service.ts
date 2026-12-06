@@ -411,4 +411,33 @@ export class ClinicaService {
     );
     return resultado.rows;
   }
+
+    async consultasPaciente(idUsuario: string, idPaciente: string): Promise<any[]> {
+    // 1. traduz o usuario logado -> id da clinica
+    const adminResult = await this.db.query(
+      `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const admin = adminResult.rows[0];
+    if (!admin) {
+      throw new NotFoundException('Clínica não encontrada');
+    }
+
+    // 2. lista as consultas desse paciente NESTA clinica
+    const resultado = await this.db.query(
+      `SELECT
+         a.id,
+         a.data::text,
+         a.hora_inicio,
+         a.hora_fim,
+         a.status,
+         pr.nome AS nome_profissional
+       FROM agendamento a
+       JOIN profissional pr ON pr.id = a.id_profissional
+       WHERE a.id_clinica = $1 AND a.id_paciente = $2
+       ORDER BY a.data DESC, a.hora_inicio DESC`,
+      [admin.id_clinica, idPaciente],
+    );
+    return resultado.rows;
+  }
 }
