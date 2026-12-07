@@ -109,4 +109,11 @@ export class ClinicaController {
     return this.clinicaService.consultasPaciente(req.user.userId, idPaciente);   // <-- NOVO
   }
 
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('ADMIN')                        // <-- NOVO (só a clínica vê o resumo do seu paciente)
+  @Get('pacientes/:id/resumo')           // <-- NOVO
+  async resumoPaciente(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
+    return this.clinicaService.resumoPaciente(req.user.userId, idPaciente);       // <-- NOVO
+  }
+
 }

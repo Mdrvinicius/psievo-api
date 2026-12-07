@@ -440,4 +440,59 @@ export class ClinicaService {
     );
     return resultado.rows;
   }
+
+  async resumoPaciente(idUsuario: string, idPaciente: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+  const idClinica = admin.id_clinica;
+
+  // 2. quantos profissionais ATIVOS estao atribuidos a esse paciente nesta clinica
+  const atribuidosResult = await this.db.query(
+    `SELECT COUNT(*)::int AS total
+     FROM atribuicao
+     WHERE id_clinica = $1 AND id_paciente = $2 AND ativo = true`,
+    [idClinica, idPaciente],
+  );
+  const profissionaisAtribuidos = atribuidosResult.rows[0].total;
+
+  // 3. proxima consulta futura (ainda vai acontecer)
+  const proximaResult = await this.db.query(
+    `SELECT a.data::text, a.hora_inicio, pr.nome AS nome_profissional
+     FROM agendamento a
+     JOIN profissional pr ON pr.id = a.id_profissional
+     WHERE a.id_clinica = $1 AND a.id_paciente = $2
+       AND a.status IN ('AGENDADO', 'CONFIRMADO')
+       AND a.data >= CURRENT_DATE
+     ORDER BY a.data ASC, a.hora_inicio ASC
+     LIMIT 1`,
+    [idClinica, idPaciente],
+  );
+  const proximaConsulta = proximaResult.rows[0] || null;
+
+  // 4. quantas consultas ja foram REALIZADAS
+  const realizadasResult = await this.db.query(
+    `SELECT COUNT(*)::int AS total
+     FROM agendamento
+     WHERE id_clinica = $1 AND id_paciente = $2 AND status = 'REALIZADO'`,
+    [idClinica, idPaciente],
+  );
+  const consultasRealizadas = realizadasResult.rows[0].total;
+
+  // 5. monta o resumo. pagamento_pendente fica null ate existir a fatia de pagamentos.
+  return {
+    profissionais_atribuidos: profissionaisAtribuidos,
+    proxima_consulta: proximaConsulta,
+    consultas_realizadas: consultasRealizadas,
+    pagamento_pendente: null,
+  };
+}
+
+
 }
