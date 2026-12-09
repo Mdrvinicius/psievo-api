@@ -8,6 +8,8 @@ import { BuscarClinicasDto } from './dto/buscar-clinicas.dto';
 import { ResponderVinculoClinicaDto } from './dto/responder-vinculo-clinica.dto';
 import { ListarPacientesDto } from './dto/listar-pacientes.dto';
 import { AtribuirProfissionalDto } from './dto/atribuir-profissional.dto'; 
+import { DefinirValorConsultaDto } from './dto/definir-valor-consulta.dto';   // <-- NOVO
+import { AtualizarStatusPagamentoDto } from './dto/atualizar-status-pagamento.dto';   // <-- NOVO
 
 @Controller('clinica')
 export class ClinicaController {
@@ -114,6 +116,42 @@ export class ClinicaController {
   @Get('pacientes/:id/resumo')           // <-- NOVO
   async resumoPaciente(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
     return this.clinicaService.resumoPaciente(req.user.userId, idPaciente);       // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)         // <-- NOVO
+  @Roles('ADMIN')                              // <-- NOVO
+  @Patch('pacientes/:id/valor-consulta')       // <-- NOVO
+  async definirValorConsulta(                  // <-- NOVO
+    @Request() req: any,                       // <-- NOVO
+    @Param('id') idPaciente: string,           // <-- NOVO
+    @Body() dados: DefinirValorConsultaDto,     // <-- NOVO
+  ) {                                          // <-- NOVO
+    return this.clinicaService.definirValorConsulta(req.user.userId, idPaciente, dados.valor);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)         // <-- NOVO
+  @Roles('ADMIN')                              // <-- NOVO
+  @Get('pacientes/:id/pagamentos')             // <-- NOVO
+  async pagamentosPaciente(@Request() req: any, @Param('id') idPaciente: string) {   // <-- NOVO
+    return this.clinicaService.pagamentosPaciente(req.user.userId, idPaciente);       // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)         // <-- NOVO
+  @Roles('ADMIN')                              // <-- NOVO
+  @Patch('pagamentos/:id')                     // <-- NOVO
+  async atualizarStatusPagamento(              // <-- NOVO
+    @Request() req: any,                       // <-- NOVO
+    @Param('id') idPagamento: string,          // <-- NOVO
+    @Body() dados: AtualizarStatusPagamentoDto, // <-- NOVO
+  ) {                                          // <-- NOVO
+    return this.clinicaService.atualizarStatusPagamento(req.user.userId, idPagamento, dados.acao);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('ADMIN')                        // <-- NOVO
+  @Get('profissionais')                  // <-- NOVO
+  async profissionaisDaClinica(@Request() req: any, @Query('busca') busca?: string) {   // <-- NOVO
+    return this.clinicaService.profissionaisDaClinica(req.user.userId, busca);           // <-- NOVO
   }
 
 }

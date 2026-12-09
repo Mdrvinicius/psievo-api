@@ -229,5 +229,89 @@ export class AgendamentoService {
     }));
   }
 
+  async realizar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id do profissional (igual ao responder)
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. busca o agendamento e confere que é desse profissional.
+  //    (data > CURRENT_DATE) AS futura -> o banco ja diz se a consulta e do futuro
+  const agendResult = await this.db.query(
+    `SELECT id, id_clinica, id_paciente, status, (data > CURRENT_DATE) AS futura
+     FROM agendamento
+     WHERE id = $1 AND id_profissional = $2`,
+    [idAgendamento, profissional.id],
+  );
+  const agendamento = agendResult.rows[0];
+  if (!agendamento) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+
+  // 3. so da pra realizar uma consulta ATIVA (ainda nao fechada)
+  if (agendamento.status !== 'AGENDADO' && agendamento.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser marcada como realizada');
+  }
+
+  // 4. nao da pra realizar consulta do futuro
+  if (agendamento.futura) {
+    throw new BadRequestException('Não é possível realizar uma consulta futura');
+  }
+
+  // 5. descobre o valor no vinculo certo (o "retrato" que vai ser congelado).
+  //    clinica -> paciente_clinica ; autonomo -> vinculo
+  let valor: string | null = null;
+  if (agendamento.id_clinica) {
+    const r = await this.db.query(
+      `SELECT valor_consulta FROM paciente_clinica
+       WHERE id_paciente = $1 AND id_clinica = $2`,
+      [agendamento.id_paciente, agendamento.id_clinica],
+    );
+    valor = r.rows[0]?.valor_consulta ?? null;
+  } else {
+    const r = await this.db.query(
+      `SELECT valor_consulta FROM vinculo
+       WHERE id_paciente = $1 AND id_profissional = $2`,
+      [agendamento.id_paciente, profissional.id],
+    );
+    valor = r.rows[0]?.valor_consulta ?? null;
+  }
+  if (valor === null) {
+    throw new BadRequestException('Defina o valor da consulta antes de marcá-la como realizada');
+  }
+
+  // 6. transacao: marca REALIZADO + grava o valor congelado + cria o pagamento PENDENTE
+  const client = await this.db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    const upd = await client.query(
+      `UPDATE agendamento SET status = 'REALIZADO', valor = $1
+       WHERE id = $2
+       RETURNING id, data::text, hora_inicio, hora_fim, status, valor`,
+      [valor, idAgendamento],
+    );
+
+    await client.query(
+      `INSERT INTO pagamento (id_clinica, id_agendamento, id_paciente, valor)
+       VALUES ($1, $2, $3, $4)`,
+      [agendamento.id_clinica, idAgendamento, agendamento.id_paciente, valor],
+    );
+
+    await client.query('COMMIT');
+    return upd.rows[0];
+  } catch (erro) {
+    await client.query('ROLLBACK');
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
 
 }

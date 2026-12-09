@@ -253,34 +253,52 @@ export class VinculoService {
   }
 
     async meusProfissionais(idUsuario: string): Promise<any[]> {
-    // 1. traduz o usuario logado -> id do paciente
-    const pacienteResult = await this.db.query(
-      `SELECT id FROM paciente WHERE id_usuario = $1`,
-      [idUsuario],
-    );
-    const paciente = pacienteResult.rows[0];
-    if (!paciente) {
-      throw new NotFoundException('Paciente não encontrado');
-    }
-
-    // 2. lista os vinculos ATIVO ou SOLICITADO, com dados do profissional
-    const resultado = await this.db.query(
-      `SELECT
-         v.id AS id_vinculo,
-         v.status,
-         pr.id AS id_profissional,
-         pr.nome,
-         pr.registro,
-         pr.rqe,
-         pr.profissao
-       FROM vinculo v
-       JOIN profissional pr ON pr.id = v.id_profissional
-       WHERE v.id_paciente = $1 AND v.status IN ('ATIVO', 'SOLICITADO')
-       ORDER BY pr.nome`,
-      [paciente.id],
-    );
-    return resultado.rows;
+  // 1. traduz o usuario logado -> id do paciente
+  const pacienteResult = await this.db.query(
+    `SELECT id FROM paciente WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const paciente = pacienteResult.rows[0];
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
   }
+
+  // 2. lista os profissionais do paciente por DOIS caminhos (UNION):   // <-- MUDOU (antes era so o vinculo direto)
+  //    (A) vinculo direto (autonomo) -> id_clinica NULL
+  //    (B) atribuicao por clinica    -> id_clinica preenchido
+  const resultado = await this.db.query(
+    `SELECT
+       v.id AS id_vinculo,
+       v.status::text AS status,
+       pr.id AS id_profissional,
+       pr.nome, pr.registro, pr.rqe, pr.profissao,
+       NULL::uuid AS id_clinica,
+       NULL::text AS nome_clinica,
+       'DIRETO' AS origem
+     FROM vinculo v
+     JOIN profissional pr ON pr.id = v.id_profissional
+     WHERE v.id_paciente = $1 AND v.status IN ('ATIVO', 'SOLICITADO')
+
+     UNION ALL
+
+     SELECT
+       NULL::uuid AS id_vinculo,
+       'ATIVO' AS status,
+       pr.id AS id_profissional,
+       pr.nome, pr.registro, pr.rqe, pr.profissao,
+       c.id AS id_clinica,
+       c.nome AS nome_clinica,
+       'CLINICA' AS origem
+     FROM atribuicao a
+     JOIN profissional pr ON pr.id = a.id_profissional
+     JOIN clinica c ON c.id = a.id_clinica
+     WHERE a.id_paciente = $1 AND a.ativo = true
+
+     ORDER BY nome`,
+    [paciente.id],
+  );
+  return resultado.rows;
+}
 
     async meusProfissionaisClinica(idUsuario: string): Promise<any[]> {
     // 1. traduz o usuario logado -> id da clinica (via administrador)

@@ -194,18 +194,26 @@ export class ClinicaService {
 
     // 3. busca os pacientes. "ultima_consulta" e "pagamento" vem null por ora.
     const sql = `
-      SELECT
-        p.id,
-        p.nome,
-        p.codigo,
-        pc.status,
-        NULL AS ultima_consulta,
-        NULL AS pagamento
-      FROM paciente_clinica pc
-      JOIN paciente p ON p.id = pc.id_paciente
-      WHERE ${condicoes.join(' AND ')}
-      ORDER BY p.nome
-    `;
+       SELECT
+      p.id,
+      p.nome,
+      p.codigo,
+      pc.status,
+      (SELECT MAX(a.data)::text
+         FROM agendamento a
+        WHERE a.id_paciente = p.id
+          AND a.id_clinica = pc.id_clinica
+          AND a.status = 'REALIZADO') AS ultima_consulta,        -- <-- MUDOU (era NULL)
+      (SELECT COALESCE(SUM(pg.valor), 0)
+         FROM pagamento pg
+        WHERE pg.id_paciente = p.id
+          AND pg.id_clinica = pc.id_clinica
+          AND pg.status = 'PENDENTE') AS pagamento_pendente       -- <-- MUDOU (era NULL AS pagamento)
+    FROM paciente_clinica pc
+    JOIN paciente p ON p.id = pc.id_paciente
+    WHERE ${condicoes.join(' AND ')}
+    ORDER BY p.nome
+  `;
     const resultado = await this.db.query(sql, valores);
     return resultado.rows;
   }
@@ -250,21 +258,22 @@ export class ClinicaService {
 
     async profissionaisAtribuidos(idClinica: string, idPaciente: string): Promise<any[]> {
     const resultado = await this.db.query(
-      `SELECT
-         a.id AS id_atribuicao,
-         pr.id AS id_profissional,
-         pr.nome,
-         pr.profissao,
-         pr.registro,
-         pr.rqe
-       FROM atribuicao a
-       JOIN profissional pr ON pr.id = a.id_profissional
-       WHERE a.id_clinica = $1 AND a.id_paciente = $2 AND a.ativo = true
-       ORDER BY pr.nome`,
-      [idClinica, idPaciente],
-    );
-    return resultado.rows;
-  }
+       `SELECT
+       a.id AS id_atribuicao,
+       pr.id AS id_profissional,
+       pr.nome,
+       pr.profissao,
+       pr.registro,
+       pr.rqe,
+       a.criado_em::text AS atribuido_em
+     FROM atribuicao a
+     JOIN profissional pr ON pr.id = a.id_profissional
+     WHERE a.id_clinica = $1 AND a.id_paciente = $2 AND a.ativo = true
+     ORDER BY pr.nome`,
+    [idClinica, idPaciente],
+  );
+  return resultado.rows;
+}
 
     async atribuirProfissional(
     idUsuario: string,
@@ -494,5 +503,182 @@ export class ClinicaService {
   };
 }
 
+
+async definirValorConsulta(idUsuario: string, idPaciente: string, valor: number): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+
+  // 2. grava o valor_consulta no vinculo paciente<->clinica.
+  //    o WHERE com id_clinica garante que a clinica so mexe no SEU paciente.
+  const resultado = await this.db.query(
+    `UPDATE paciente_clinica SET valor_consulta = $1
+     WHERE id_clinica = $2 AND id_paciente = $3
+     RETURNING id, valor_consulta`,
+    [valor, admin.id_clinica, idPaciente],
+  );
+  if (!resultado.rows[0]) {
+    throw new NotFoundException('Paciente não está vinculado a esta clínica');
+  }
+  return resultado.rows[0];
+}
+
+async pagamentosPaciente(idUsuario: string, idPaciente: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+  const idClinica = admin.id_clinica;
+
+  // 2. valor atual da consulta (vem do vinculo; null se ainda nao definido)
+  const vinc = await this.db.query(
+    `SELECT valor_consulta FROM paciente_clinica
+     WHERE id_clinica = $1 AND id_paciente = $2`,
+    [idClinica, idPaciente],
+  );
+  const valorConsulta = vinc.rows[0]?.valor_consulta ?? null;
+
+  // 3. resumo: soma dos PAGOS e soma dos PENDENTES
+  const resumo = await this.db.query(
+    `SELECT
+       COALESCE(SUM(valor) FILTER (WHERE status = 'PAGO'), 0)     AS total_pago,
+       COALESCE(SUM(valor) FILTER (WHERE status = 'PENDENTE'), 0) AS pendente
+     FROM pagamento
+     WHERE id_clinica = $1 AND id_paciente = $2`,
+    [idClinica, idPaciente],
+  );
+
+  // 4. a lista de pagamentos, com a DATA vinda da consulta (agendamento)
+  const lista = await this.db.query(
+    `SELECT pg.id, a.data::text, pg.valor, pg.status
+     FROM pagamento pg
+     JOIN agendamento a ON a.id = pg.id_agendamento
+     WHERE pg.id_clinica = $1 AND pg.id_paciente = $2
+     ORDER BY a.data DESC`,
+    [idClinica, idPaciente],
+  );
+
+  // 5. monta o pacote que a aba inteira consome
+  return {
+    valor_consulta: valorConsulta,
+    total_pago: resumo.rows[0].total_pago,
+    pendente: resumo.rows[0].pendente,
+    pagamentos: lista.rows,
+  };
+}
+
+async atualizarStatusPagamento(   // <-- NOVO (metodo inteiro)
+  idUsuario: string,
+  idPagamento: string,
+  acao: 'PAGAR' | 'CANCELAR' | 'REEMBOLSAR',
+): Promise<any> {
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+
+  // 2. busca o pagamento e confere que é desta clinica (isolamento multi-tenant)
+  const pagResult = await this.db.query(
+    `SELECT id, status FROM pagamento
+     WHERE id = $1 AND id_clinica = $2`,
+    [idPagamento, admin.id_clinica],
+  );
+  const pagamento = pagResult.rows[0];
+  if (!pagamento) {
+    throw new NotFoundException('Pagamento não encontrado');
+  }
+
+  // 3. aplica a transicao conforme a acao, validando o status de ORIGEM
+
+  if (acao === 'PAGAR') {
+    if (pagamento.status !== 'PENDENTE') {
+      throw new ConflictException('Só é possível pagar um pagamento pendente');
+    }
+    const r = await this.db.query(
+      `UPDATE pagamento SET status = 'PAGO', pago_em = now()
+       WHERE id = $1
+       RETURNING id, status, pago_em`,
+      [idPagamento],
+    );
+    return r.rows[0];
+  }
+
+  if (acao === 'CANCELAR') {
+    if (pagamento.status !== 'PENDENTE') {
+      throw new ConflictException('Só é possível cancelar uma cobrança pendente');
+    }
+    const r = await this.db.query(
+      `UPDATE pagamento SET status = 'CANCELADO'
+       WHERE id = $1
+       RETURNING id, status`,
+      [idPagamento],
+    );
+    return r.rows[0];
+  }
+
+  // acao === 'REEMBOLSAR'
+  if (pagamento.status !== 'PAGO') {
+    throw new ConflictException('Só é possível reembolsar um pagamento já pago');
+  }
+  const r = await this.db.query(
+    `UPDATE pagamento SET status = 'REEMBOLSADO'
+     WHERE id = $1
+     RETURNING id, status`,
+    [idPagamento],
+  );
+  return r.rows[0];
+}
+
+async profissionaisDaClinica(idUsuario: string, busca?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+
+  // 2. monta as condicoes: profissionais ATIVOS desta clinica
+  const condicoes: string[] = [`pc.id_clinica = $1`, `pc.status = 'ATIVO'`];
+  const valores: any[] = [admin.id_clinica];
+  let i = 2;
+
+  if (busca) {
+    // busca por nome (parcial) OU codigo (exato), igual ao de pacientes
+    condicoes.push(`(pr.nome ILIKE $${i} OR pr.codigo = $${i + 1})`);
+    valores.push(`%${busca}%`);
+    valores.push(busca);
+    i += 2;
+  }
+
+  // 3. lista os profissionais vinculados
+  const sql = `
+    SELECT pr.id, pr.nome, pr.profissao, pr.registro, pr.codigo
+    FROM profissional_clinica pc
+    JOIN profissional pr ON pr.id = pc.id_profissional
+    WHERE ${condicoes.join(' AND ')}
+    ORDER BY pr.nome
+  `;
+  const resultado = await this.db.query(sql, valores);
+  return resultado.rows;
+}
 
 }

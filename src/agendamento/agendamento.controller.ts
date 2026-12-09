@@ -63,4 +63,11 @@ export class AgendamentoController {
   async agenda(@Request() req: any, @Query('data') data?: string) {
     return this.agendamentoService.agendaDoProfissional(req.user.userId, data);
   }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('PROFISSIONAL')                 // <-- NOVO (só o profissional marca a própria consulta)
+  @Patch(':id/realizar')                 // <-- NOVO
+  async realizar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
+    return this.agendamentoService.realizar(req.user.userId, idAgendamento);   // <-- NOVO
+  }
 }
