@@ -313,5 +313,240 @@ export class AgendamentoService {
   }
 }
 
+async faltar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id do profissional
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. busca o agendamento e confere que é desse profissional
+  const agendResult = await this.db.query(
+    `SELECT id, id_clinica, id_paciente, status, (data > CURRENT_DATE) AS futura
+     FROM agendamento
+     WHERE id = $1 AND id_profissional = $2`,
+    [idAgendamento, profissional.id],
+  );
+  const agendamento = agendResult.rows[0];
+  if (!agendamento) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+
+  // 3. so da pra marcar falta numa consulta ATIVA (ainda nao fechada)
+  if (agendamento.status !== 'AGENDADO' && agendamento.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser marcada como falta');
+  }
+
+  // 4. nao da pra registrar falta de consulta futura
+  if (agendamento.futura) {
+    throw new BadRequestException('Não é possível registrar falta de uma consulta futura');
+  }
+
+  // 5. descobre o valor no vinculo certo (a falta cobra, entao precisa do valor)
+  let valor: string | null = null;
+  if (agendamento.id_clinica) {
+    const r = await this.db.query(
+      `SELECT valor_consulta FROM paciente_clinica
+       WHERE id_paciente = $1 AND id_clinica = $2`,
+      [agendamento.id_paciente, agendamento.id_clinica],
+    );
+    valor = r.rows[0]?.valor_consulta ?? null;
+  } else {
+    const r = await this.db.query(
+      `SELECT valor_consulta FROM vinculo
+       WHERE id_paciente = $1 AND id_profissional = $2`,
+      [agendamento.id_paciente, profissional.id],
+    );
+    valor = r.rows[0]?.valor_consulta ?? null;
+  }
+  if (valor === null) {
+    throw new BadRequestException('Defina o valor da consulta antes de registrar a falta');
+  }
+
+  // 6. transacao: marca FALTA + grava o valor + cria o pagamento PENDENTE (a falta cobra)
+  const client = await this.db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    const upd = await client.query(
+      `UPDATE agendamento SET status = 'FALTA', valor = $1
+       WHERE id = $2
+       RETURNING id, data::text, hora_inicio, hora_fim, status, valor`,
+      [valor, idAgendamento],
+    );
+
+    await client.query(
+      `INSERT INTO pagamento (id_clinica, id_agendamento, id_paciente, valor)
+       VALUES ($1, $2, $3, $4)`,
+      [agendamento.id_clinica, idAgendamento, agendamento.id_paciente, valor],
+    );
+
+    await client.query('COMMIT');
+    return upd.rows[0];
+  } catch (erro) {
+    await client.query('ROLLBACK');
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
+async cancelar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id do profissional
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. busca o agendamento e confere que é desse profissional
+  const agendResult = await this.db.query(
+    `SELECT id, status FROM agendamento
+     WHERE id = $1 AND id_profissional = $2`,
+    [idAgendamento, profissional.id],
+  );
+  const agendamento = agendResult.rows[0];
+  if (!agendamento) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+
+  // 3. so cancela uma consulta ainda ABERTA (AGENDADO ou CONFIRMADO).
+  //    se ja foi realizada/faltou/cancelada, nao deixa.
+  if (agendamento.status !== 'AGENDADO' && agendamento.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser cancelada');
+  }
+
+  // 4. cancela. o indice parcial idx_agendamento_slot_ativo ignora CANCELADO,
+  //    entao o horario volta a ficar livre pra reagendar.
+  const resultado = await this.db.query(
+    `UPDATE agendamento SET status = 'CANCELADO'
+     WHERE id = $1
+     RETURNING id, data::text, hora_inicio, hora_fim, status`,
+    [idAgendamento],
+  );
+  return resultado.rows[0];
+}
+
+
+async reagendar(   // <-- NOVO (metodo inteiro)
+  idUsuario: string,
+  idAgendamento: string,
+  dados: { data: string; horaInicio: string; horaFim: string },
+): Promise<any> {
+  // 1. traduz o usuario logado -> id do profissional
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. busca a consulta ANTIGA e confere que é desse profissional
+  const agendResult = await this.db.query(
+    `SELECT id, id_clinica, id_paciente, status
+     FROM agendamento
+     WHERE id = $1 AND id_profissional = $2`,
+    [idAgendamento, profissional.id],
+  );
+  const antiga = agendResult.rows[0];
+  if (!antiga) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+
+  // 3. so reagenda uma consulta ABERTA (AGENDADO ou CONFIRMADO)
+  if (antiga.status !== 'AGENDADO' && antiga.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser reagendada');
+  }
+
+  // 4. confere que o NOVO horario esta disponivel (mesma logica do criar)
+  const horarios = await this.disponibilidadeService.horariosDoDia(
+    profissional.id,
+    dados.data,
+  );
+  const slot = horarios.find((h) => h.hora_inicio === dados.horaInicio);
+  if (!slot) {
+    throw new BadRequestException('Horário inválido para esse dia');
+  }
+  if (!slot.disponivel) {
+    throw new ConflictException('Este horário não está mais disponível');
+  }
+
+  // 5. transacao: antiga vira REAGENDADO + cria a nova (CONFIRMADO) ligada a ela
+  const client = await this.db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    // 5a. a antiga vira REAGENDADO (libera o slot dela e deixa o rastro)
+    await client.query(
+      `UPDATE agendamento SET status = 'REAGENDADO' WHERE id = $1`,
+      [idAgendamento],
+    );
+
+    // 5b. cria a nova no horario novo, MESMO contexto, apontando pra antiga
+    const nova = await client.query(
+      `INSERT INTO agendamento
+         (id_clinica, id_profissional, id_paciente, data, hora_inicio, hora_fim, status, reagendado_de)
+       VALUES ($1, $2, $3, $4, $5, $6, 'CONFIRMADO', $7)
+       RETURNING id, data::text, hora_inicio, hora_fim, status, reagendado_de`,
+      [antiga.id_clinica, profissional.id, antiga.id_paciente, dados.data, dados.horaInicio, dados.horaFim, idAgendamento],
+    );
+
+    await client.query('COMMIT');
+    return nova.rows[0];
+  } catch (erro: any) {
+    await client.query('ROLLBACK');
+    // se alguem pegou o horario entre a checagem e o insert, o indice unico barra
+    if (erro?.code === '23505') {
+      throw new ConflictException('Este horário acabou de ser ocupado');
+    }
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
+async meusHorarios(idUsuario: string, data: string, ignorar?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id do profissional (e a propria agenda dele)
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. gera os slots do dia (mesma logica que o paciente usa, sem validarAcesso)
+  const slots = await this.disponibilidadeService.horariosDoDia(profissional.id, data);
+
+  // 3. se veio "ignorar" (tela de reagendar), libera o slot da consulta que esta sendo movida
+  if (ignorar) {
+    const r = await this.db.query(
+      `SELECT hora_inicio FROM agendamento
+       WHERE id = $1 AND id_profissional = $2 AND data = $3`,
+      [ignorar, profissional.id, data],
+    );
+    const horaAtual = r.rows[0]?.hora_inicio;
+    if (horaAtual) {
+      // marca o slot atual como disponivel (ela vai ser liberada ao reagendar)
+      return slots.map((s) =>
+        s.hora_inicio === horaAtual ? { ...s, disponivel: true } : s,
+      );
+    }
+  }
+
+  return slots;
+}
+
+
 
 }

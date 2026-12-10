@@ -5,6 +5,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { CriarAgendamentoDto } from './dto/criar-agendamento.dto';
 import { ResponderAgendamentoDto } from './dto/responder-agendamento.dto';
+import { ReagendarAgendamentoDto } from './dto/reagendar-agendamento.dto';   // <-- NOVO
 
 @Controller('agendamento')
 export class AgendamentoController {
@@ -70,4 +71,41 @@ export class AgendamentoController {
   async realizar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
     return this.agendamentoService.realizar(req.user.userId, idAgendamento);   // <-- NOVO
   }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('PROFISSIONAL')                 // <-- NOVO
+  @Patch(':id/faltar')                   // <-- NOVO
+  async faltar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
+    return this.agendamentoService.faltar(req.user.userId, idAgendamento);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('PROFISSIONAL')                 // <-- NOVO
+  @Patch(':id/cancelar')                 // <-- NOVO
+  async cancelar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
+    return this.agendamentoService.cancelar(req.user.userId, idAgendamento);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('PROFISSIONAL')                 // <-- NOVO
+  @Patch(':id/reagendar')                // <-- NOVO
+  async reagendar(                       // <-- NOVO
+    @Request() req: any,                 // <-- NOVO
+    @Param('id') idAgendamento: string,  // <-- NOVO
+    @Body() dados: ReagendarAgendamentoDto,   // <-- NOVO
+  ) {                                    // <-- NOVO
+    return this.agendamentoService.reagendar(req.user.userId, idAgendamento, dados);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('PROFISSIONAL')                 // <-- NOVO
+  @Get('meus-horarios')                  // <-- NOVO
+  async meusHorarios(                    // <-- NOVO
+    @Request() req: any,                 // <-- NOVO
+    @Query('data') data: string,         // <-- NOVO
+    @Query('ignorar') ignorar?: string,  // <-- NOVO
+  ) {                                    // <-- NOVO
+    return this.agendamentoService.meusHorarios(req.user.userId, data, ignorar);   // <-- NOVO
+  }
+
 }
