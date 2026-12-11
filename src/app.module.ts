@@ -12,9 +12,11 @@ import { AgendamentoModule } from './agendamento/agendamento.module';
 import { ClinicaModule } from './clinica/clinica.module';
 import { ProntuarioModule } from './prontuario/prontuario.module';   // <-- NOVO
 import { AvisoModule } from './aviso/aviso.module';
+import { RelatorioModule } from './relatorio/relatorio.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, EmailModule, ProfissionalModule, VinculoModule, DisponibilidadeModule, AgendamentoModule, ClinicaModule, ProntuarioModule, AvisoModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, EmailModule, ProfissionalModule, VinculoModule, 
+    DisponibilidadeModule, AgendamentoModule, ClinicaModule, ProntuarioModule, AvisoModule, RelatorioModule],
   controllers: [AppController],
   providers: [AppService],
 })
