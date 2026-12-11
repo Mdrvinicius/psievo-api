@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { DisponibilidadeService } from '../disponibilidade/disponibilidade.service'; // <-- NOVO
 
 @Injectable()
 export class ClinicaService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly disponibilidadeService: DisponibilidadeService, // <-- NOVO
+  ) {}
 
   async solicitar(idUsuario: string, idClinica: string): Promise<any> {
     // 1. traduz o usuario logado -> id do paciente
@@ -680,5 +684,198 @@ async profissionaisDaClinica(idUsuario: string, busca?: string): Promise<any[]> 
   const resultado = await this.db.query(sql, valores);
   return resultado.rows;
 }
+
+async acompanhamento(idUsuario: string, mes?: string): Promise<any[]> {   // <-- MUDOU (agora recebe mes)
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+
+  // mes de referencia: "YYYY-MM" -> primeiro dia do mes; sem mes = mes atual // <-- NOVO
+  const refMes = mes ? `${mes}-01` : null;                                    // <-- NOVO
+
+  // 2. um card por profissional ATIVO da clinica, com os indicadores
+  const resultado = await this.db.query(
+    `SELECT
+       pr.id,
+       pr.nome,
+       pr.profissao,
+       pc.status,
+       (SELECT COUNT(*)::int FROM atribuicao a
+          WHERE a.id_profissional = pr.id AND a.id_clinica = $1 AND a.ativo = true
+       ) AS pacientes_ativos,
+       (SELECT COUNT(*)::int FROM agendamento ag
+          WHERE ag.id_profissional = pr.id AND ag.id_clinica = $1 AND ag.status = 'REALIZADO'
+            AND date_trunc('month', ag.data) = date_trunc('month', COALESCE($2::date, CURRENT_DATE))
+       ) AS atend_mes,
+       (SELECT COUNT(*)::int FROM agendamento ag
+          WHERE ag.id_profissional = pr.id AND ag.id_clinica = $1 AND ag.status = 'REALIZADO'
+            AND ag.data = CURRENT_DATE
+       ) AS atend_hoje
+     FROM profissional_clinica pc
+     JOIN profissional pr ON pr.id = pc.id_profissional
+     WHERE pc.id_clinica = $1 AND pc.status = 'ATIVO'
+     ORDER BY pr.nome`,
+    [admin.id_clinica, refMes],   
+  );
+  return resultado.rows;
+}
+
+async detalheProfissional(idUsuario: string, idProfissional: string): Promise<any> {
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+
+  // 2. perfil + vinculo + pacientes ativos, so se for desta clinica
+  const resultado = await this.db.query(
+    `SELECT
+       pr.id, pr.nome, pr.codigo, pr.profissao, pr.registro, pr.rqe, pr.telefone,
+       u.email,
+       pc.status,
+       pc.data_resposta::text AS vinculado_em,                  
+       (SELECT COUNT(*)::int FROM atribuicao a                  
+          WHERE a.id_profissional = pr.id AND a.id_clinica = $2 AND a.ativo = true 
+       ) AS pacientes_ativos                                    
+     FROM profissional_clinica pc
+     JOIN profissional pr ON pr.id = pc.id_profissional
+     JOIN usuario u ON u.id = pr.id_usuario
+     WHERE pc.id_profissional = $1 AND pc.id_clinica = $2`,
+    [idProfissional, admin.id_clinica],
+  );
+  const profissional = resultado.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado nesta clínica');
+  }
+
+  // 3. resumo de horario (vem da disponibilidade)               
+  const dispResult = await this.db.query(                        
+    `SELECT dia_semana, hora_inicio, hora_fim                    
+     FROM disponibilidade WHERE id_profissional = $1`,           
+    [idProfissional],                                            
+  );                                                             
+  const regras = dispResult.rows;                                
+
+  const ordem = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB', 'DOM']; 
+  const horarioDias = regras                                   
+    .map((r) => r.dia_semana)                                 
+    .sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b));        
+  const horarioInicio = regras.length                            
+    ? regras.map((r) => r.hora_inicio).sort()[0]                 
+    : null;                                                      
+  const horarioFim = regras.length                               
+    ? regras.map((r) => r.hora_fim).sort().slice(-1)[0]          
+    : null;                                                      
+
+  return {                                                       
+    ...profissional,
+    horario_dias: horarioDias,                                   
+    horario_inicio: horarioInicio,                               
+    horario_fim: horarioFim,                                     
+  };
+}
+
+  // agenda de UM profissional, para a clinica ver (somente leitura, com privacidade)
+    async agendaProfissional(
+    idUsuario: string,
+    idProfissional: string,
+    inicioSemana: string,
+  ): Promise<any> {
+    // 1. traduz o usuario logado -> id da clinica
+    const adminResult = await this.db.query(
+      `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const admin = adminResult.rows[0];
+    if (!admin) {
+      throw new NotFoundException('Clínica não encontrada');
+    }
+
+    // 2. confirma o vinculo E ja pega nome/profissao pro cabecalho 
+    const profResult = await this.db.query(                         
+      `SELECT pr.nome, pr.profissao                                 
+       FROM profissional_clinica pc                                 
+       JOIN profissional pr ON pr.id = pc.id_profissional           
+       WHERE pc.id_profissional = $1 AND pc.id_clinica = $2`,       
+      [idProfissional, admin.id_clinica],
+    );
+    const profissional = profResult.rows[0];                        
+    if (!profissional) {                                            
+      throw new NotFoundException('Profissional não encontrado nesta clínica');
+    }
+
+    // 3. monta a grade com a regra de privacidade
+    const grade = await this.disponibilidadeService.gradeSemanaClinica(
+      idProfissional,
+      inicioSemana,
+      admin.id_clinica,
+    );
+
+    // 4. devolve o cabecalho (nome/profissao) + a grade             
+    return {                                                       
+      profissional: {                                             
+        nome: profissional.nome,                                 
+        profissao: profissional.profissao,                    
+      },                                                          
+      ...grade,                                                   
+    };
+  }               
+
+  async encerrarVinculoProfissional(idUsuario: string, idProfissional: string): Promise<any> {   
+  // 1. traduz o usuario logado -> id da clinica
+  const adminResult = await this.db.query(
+    `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const admin = adminResult.rows[0];
+  if (!admin) {
+    throw new NotFoundException('Clínica não encontrada');
+  }
+  const idClinica = admin.id_clinica;
+
+  const client = await this.db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    // 2. encerra o vinculo do profissional com a clinica
+    const vinc = await client.query(
+      `UPDATE profissional_clinica SET status = 'ENCERRADO', data_resposta = now()
+       WHERE id_clinica = $1 AND id_profissional = $2 AND status = 'ATIVO'
+       RETURNING id`,
+      [idClinica, idProfissional],
+    );
+    if (!vinc.rows[0]) {
+      throw new NotFoundException('Profissional não está vinculado a esta clínica');
+    }
+
+    // 3. desativa as atribuicoes desse profissional nesta clinica
+    await client.query(
+      `UPDATE atribuicao SET ativo = false
+       WHERE id_clinica = $1 AND id_profissional = $2 AND ativo = true`,
+      [idClinica, idProfissional],
+    );
+
+    await client.query('COMMIT');
+  } catch (erro) {
+    await client.query('ROLLBACK');
+    throw erro;
+  } finally {
+    client.release();
+  }
+
+  return { mensagem: 'Profissional desvinculado da clínica' };
+}
+
+
 
 }

@@ -154,4 +154,36 @@ export class ClinicaController {
     return this.clinicaService.profissionaisDaClinica(req.user.userId, busca);           // <-- NOVO
   }
 
+      @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('acompanhamento')
+  async acompanhamento(@Request() req: any, @Query('mes') mes?: string) {   // <-- MUDOU (recebe mes)
+    return this.clinicaService.acompanhamento(req.user.userId, mes);         // <-- MUDOU
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
+  @Roles('ADMIN')                        // <-- NOVO
+  @Get('profissionais/:id')              // <-- NOVO
+  async detalheProfissional(@Request() req: any, @Param('id') idProfissional: string) {   // <-- NOVO
+    return this.clinicaService.detalheProfissional(req.user.userId, idProfissional);   // <-- NOVO
+  }
+
+    @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                          // <-- NOVO
+  @Get('profissionais/:id/agenda')                         // <-- NOVO
+  async agendaProfissional(                                // <-- NOVO
+    @Request() req: any,                                   // <-- NOVO
+    @Param('id') idProfissional: string,                   // <-- NOVO
+    @Query('inicio') inicio: string,                       // <-- NOVO
+  ) {                                                      // <-- NOVO
+    return this.clinicaService.agendaProfissional(req.user.userId, idProfissional, inicio); // <-- MUDOU (era req.user.sub)
+  } 
+
+      @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
+  @Roles('ADMIN')                                          // <-- NOVO
+  @Delete('profissionais/:id/vinculo')                     // <-- NOVO
+  async encerrarVinculoProfissional(@Request() req: any, @Param('id') idProfissional: string) {   // <-- NOVO
+    return this.clinicaService.encerrarVinculoProfissional(req.user.userId, idProfissional);   // <-- NOVO
+  }                                                         // <-- NOVO
+
 }

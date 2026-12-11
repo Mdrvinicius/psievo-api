@@ -250,6 +250,90 @@ export class DisponibilidadeService {
 
     return { inicio: inicioSemana, fim: fimSemana, dias };
   }
+  
+  
+  async gradeSemanaClinica(                             
+    idProfissional: string,                             
+    inicioSemana: string,                                 
+    idClinicaVisao: string,                              
+  ): Promise<any> {                                      
+    // 1. gera as 7 datas da semana (seg -> dom)        
+    const datas: string[] = [];                             
+    for (let i = 0; i < 7; i++) {                          
+      datas.push(this.somarDias(inicioSemana, i));         
+    }                                                        
+    const fimSemana = datas[6];                               
+
+    // 2. regras de disponibilidade do profissional        
+    const regrasResult = await this.db.query(                  
+      `SELECT * FROM disponibilidade WHERE id_profissional = $1`, 
+      [idProfissional],                                      
+    );                                                        
+    const regras = regrasResult.rows;                          
+
+    const agendResult = await this.db.query(                  
+      `SELECT a.id, a.data::text, a.hora_inicio, a.status, a.id_clinica,
+              p.nome AS nome_paciente                          
+       FROM agendamento a                                    
+       JOIN paciente p ON p.id = a.id_paciente               
+       WHERE a.id_profissional = $1                       
+         AND a.data BETWEEN $2 AND $3                         
+         AND a.status IN ('AGENDADO', 'CONFIRMADO', 'REALIZADO')`,
+      [idProfissional, inicioSemana, fimSemana],              
+    );                                                       
+    const agendamentos = agendResult.rows;                    
+
+    // 4. bloqueios manuais da semana                        
+    const bloqResult = await this.db.query(                    
+      `SELECT data::text, hora_inicio FROM bloqueio_horario   
+       WHERE id_profissional = $1 AND data BETWEEN $2 AND $3`,  
+      [idProfissional, inicioSemana, fimSemana],             
+    );                                                       
+    const bloqueios = bloqResult.rows;                      
+
+    // 5. monta cada dia da semana                          
+    const dias = datas.map((data) => {                         
+      const diaSemana = this.diaSemanaDe(data);                
+      const regra = regras.find((r) => r.dia_semana === diaSemana); 
+
+      // sem regra nesse dia -> dia fechado (sem blocos)      
+      if (!regra) {                                            
+        return { data, dia_semana: diaSemana, blocos: [] };    
+      }                                                      
+
+      const blocos = this.gerarBlocosDoDia(regra).map((bloco) => { 
+        // tem agendamento nesse slot?                         
+        const agend = agendamentos.find(                       
+          (a) => a.data === data && a.hora_inicio === bloco.hora_inicio, 
+        );                                                     
+        if (agend) {                                           
+          // REGRA DE PRIVACIDADE: nome so se a consulta for desta clinica
+          const daMinhaClinica = agend.id_clinica === idClinicaVisao; 
+          return {                                             
+            ...bloco,                                        
+            estado: 'AGENDADO',                             
+            paciente: daMinhaClinica ? agend.nome_paciente : null, 
+            status_agendamento: agend.status,               
+          };                                                 
+        }                                                  
+
+        // tem bloqueio manual nesse slot?                 
+        const bloqueado = bloqueios.find(                   
+          (b) => b.data === data && b.hora_inicio === bloco.hora_inicio, 
+        );                                           
+        if (bloqueado) {                                
+          return { ...bloco, estado: 'FECHADO' };      
+        }                                               
+
+        // senao, mantem o estado base (DISPONIVEL ou FECHADO por almoco)
+        return bloco;                                    
+      });                                                    
+
+      return { data, dia_semana: diaSemana, blocos };          
+    });                                                       
+
+    return { inicio: inicioSemana, fim: fimSemana, dias };     
+  }                                                           
 
     async editarSlot(
     idUsuario: string,
@@ -361,9 +445,9 @@ export class DisponibilidadeService {
     // 3. gera os blocos e marca cada um como disponivel ou nao
     const blocos = this.gerarBlocosDoDia(regra).map((bloco) => {
       const ocupado =
-        bloco.estado === 'FECHADO' ||                       // almoco
-        horasAgendadas.includes(bloco.hora_inicio) ||        // agendado
-        horasBloqueadas.includes(bloco.hora_inicio);         // bloqueado
+        bloco.estado === 'FECHADO' ||                      
+        horasAgendadas.includes(bloco.hora_inicio) ||       
+        horasBloqueadas.includes(bloco.hora_inicio);       
 
       return {
         hora_inicio: bloco.hora_inicio,

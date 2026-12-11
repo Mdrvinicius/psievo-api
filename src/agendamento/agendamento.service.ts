@@ -547,6 +547,296 @@ async meusHorarios(idUsuario: string, data: string, ignorar?: string): Promise<a
   return slots;
 }
 
+async meusAgendamentos(idUsuario: string, aba?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario logado -> id do paciente
+  const pacienteResult = await this.db.query(
+    `SELECT id FROM paciente WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const paciente = pacienteResult.rows[0];
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  // 2. filtro da aba
+  const condicoes: string[] = [`a.id_paciente = $1`];
+  const valores: any[] = [paciente.id];
+
+  if (aba === 'HISTORICO') {
+    // Historico: ja fechadas OU no passado
+    condicoes.push(
+      `(a.status IN ('REALIZADO', 'FALTA', 'CANCELADO', 'REAGENDADO') OR a.data < CURRENT_DATE)`,
+    );
+  } else {
+    // Proximos (padrao): ainda vao acontecer
+    condicoes.push(`a.status IN ('AGENDADO', 'CONFIRMADO') AND a.data >= CURRENT_DATE`);
+  }
+
+  const ordem = aba === 'HISTORICO' ? 'DESC' : 'ASC';
+
+    const sql = `
+    SELECT
+      a.id,
+      a.id_profissional,
+      a.id_clinica,
+      a.data::text,
+      a.hora_inicio,
+      a.hora_fim,
+      a.status,
+      pr.nome      AS nome_profissional,
+      pr.profissao,
+      c.nome       AS nome_clinica
+    FROM agendamento a
+    JOIN profissional pr ON pr.id = a.id_profissional
+    LEFT JOIN clinica c ON c.id = a.id_clinica
+    WHERE ${condicoes.join(' AND ')}
+    ORDER BY a.data ${ordem}, a.hora_inicio ${ordem}
+  `;
+  const resultado = await this.db.query(sql, valores);
+
+  // "Autonomo" quando a consulta nao veio de clinica
+  return resultado.rows.map((r) => ({ ...r, origem: r.nome_clinica ?? 'Autônomo' }));
+}
+
+async solicitarReagendamento(   // <-- NOVO (metodo inteiro)
+  idUsuario: string,
+  idAgendamento: string,
+  dados: { data: string; horaInicio: string; horaFim: string },
+): Promise<any> {
+  // 1. traduz o usuario -> paciente
+  const pacienteResult = await this.db.query(
+    `SELECT id FROM paciente WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const paciente = pacienteResult.rows[0];
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  // 2. confere que a consulta e desse paciente e esta ABERTA (AGENDADO/CONFIRMADO)
+  const agendResult = await this.db.query(
+    `SELECT id, status FROM agendamento WHERE id = $1 AND id_paciente = $2`,
+    [idAgendamento, paciente.id],
+  );
+  const agendamento = agendResult.rows[0];
+  if (!agendamento) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+  if (agendamento.status !== 'AGENDADO' && agendamento.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser reagendada');
+  }
+
+  // 3. cria a solicitacao PENDENTE (o indice parcial barra uma 2a pendente)
+  try {
+    const resultado = await this.db.query(
+      `INSERT INTO solicitacao_consulta (id_agendamento, tipo, nova_data, nova_hora_inicio, nova_hora_fim)
+       VALUES ($1, 'REAGENDAMENTO', $2, $3, $4)
+       RETURNING id, tipo, status, nova_data::text, nova_hora_inicio, nova_hora_fim`,
+      [idAgendamento, dados.data, dados.horaInicio, dados.horaFim],
+    );
+    return resultado.rows[0];
+  } catch (erro: any) {
+    if (erro?.code === '23505') {
+      throw new ConflictException('Já existe uma solicitação pendente para esta consulta');
+    }
+    throw erro;
+  }
+}
+
+async solicitarCancelamento(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario -> paciente
+  const pacienteResult = await this.db.query(
+    `SELECT id FROM paciente WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const paciente = pacienteResult.rows[0];
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  // 2. confere que a consulta e desse paciente e esta ABERTA
+  const agendResult = await this.db.query(
+    `SELECT id, status FROM agendamento WHERE id = $1 AND id_paciente = $2`,
+    [idAgendamento, paciente.id],
+  );
+  const agendamento = agendResult.rows[0];
+  if (!agendamento) {
+    throw new NotFoundException('Agendamento não encontrado');
+  }
+  if (agendamento.status !== 'AGENDADO' && agendamento.status !== 'CONFIRMADO') {
+    throw new ConflictException('Esta consulta não pode ser cancelada');
+  }
+
+  // 3. cria a solicitacao de cancelamento PENDENTE
+  try {
+    const resultado = await this.db.query(
+      `INSERT INTO solicitacao_consulta (id_agendamento, tipo)
+       VALUES ($1, 'CANCELAMENTO')
+       RETURNING id, tipo, status`,
+      [idAgendamento],
+    );
+    return resultado.rows[0];
+  } catch (erro: any) {
+    if (erro?.code === '23505') {
+      throw new ConflictException('Já existe uma solicitação pendente para esta consulta');
+    }
+    throw erro;
+  }
+}
+
+async solicitacoesConsulta(idUsuario: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+  // 1. traduz o usuario -> profissional
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. lista as solicitacoes PENDENTES das consultas DESTE profissional
+  const resultado = await this.db.query(
+    `SELECT
+       s.id,
+       s.tipo,
+       s.nova_data::text,
+       s.nova_hora_inicio,
+       s.nova_hora_fim,
+       s.criado_em::text,
+       a.id         AS id_agendamento,
+       a.data::text AS data_atual,
+       a.hora_inicio AS hora_atual,
+       p.nome       AS nome_paciente
+     FROM solicitacao_consulta s
+     JOIN agendamento a ON a.id = s.id_agendamento
+     JOIN paciente p    ON p.id = a.id_paciente
+     WHERE a.id_profissional = $1 AND s.status = 'PENDENTE'
+     ORDER BY s.criado_em DESC`,
+    [profissional.id],
+  );
+  return resultado.rows;
+}
+
+async responderSolicitacao(   // <-- NOVO (metodo inteiro)
+  idUsuario: string,
+  idSolicitacao: string,
+  acao: 'ACEITAR' | 'RECUSAR',
+): Promise<any> {
+  // 1. traduz o usuario -> profissional
+  const profResult = await this.db.query(
+    `SELECT id FROM profissional WHERE id_usuario = $1`,
+    [idUsuario],
+  );
+  const profissional = profResult.rows[0];
+  if (!profissional) {
+    throw new NotFoundException('Profissional não encontrado');
+  }
+
+  // 2. busca a solicitacao + a consulta; confere que e deste profissional e esta PENDENTE
+  const solResult = await this.db.query(
+    `SELECT s.id, s.tipo, s.status,
+            s.nova_data::text, s.nova_hora_inicio, s.nova_hora_fim,
+            a.id AS id_agendamento, a.status AS status_agendamento,
+            a.id_clinica, a.id_paciente
+     FROM solicitacao_consulta s
+     JOIN agendamento a ON a.id = s.id_agendamento
+     WHERE s.id = $1 AND a.id_profissional = $2`,
+    [idSolicitacao, profissional.id],
+  );
+  const sol = solResult.rows[0];
+  if (!sol) {
+    throw new NotFoundException('Solicitação não encontrada');
+  }
+  if (sol.status !== 'PENDENTE') {
+    throw new ConflictException('Esta solicitação já foi respondida');
+  }
+
+  // 3. RECUSAR: so marca recusada, a consulta continua IGUAL
+  if (acao === 'RECUSAR') {
+    const r = await this.db.query(
+      `UPDATE solicitacao_consulta SET status = 'RECUSADA', respondido_em = now()
+       WHERE id = $1 RETURNING id, status`,
+      [idSolicitacao],
+    );
+    return r.rows[0];
+  }
+
+  // --- ACEITAR: a consulta precisa ainda estar ABERTA (nao realizada/cancelada etc) ---
+  if (sol.status_agendamento !== 'AGENDADO' && sol.status_agendamento !== 'CONFIRMADO') {
+    throw new ConflictException('A consulta não está mais aberta');
+  }
+
+  // 4a. ACEITAR CANCELAMENTO -> consulta vira CANCELADO
+  if (sol.tipo === 'CANCELAMENTO') {
+    const client = await this.db.getClient();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE agendamento SET status = 'CANCELADO' WHERE id = $1`,
+        [sol.id_agendamento],
+      );
+      await client.query(
+        `UPDATE solicitacao_consulta SET status = 'ACEITA', respondido_em = now() WHERE id = $1`,
+        [idSolicitacao],
+      );
+      await client.query('COMMIT');
+      return { mensagem: 'Cancelamento aceito' };
+    } catch (erro) {
+      await client.query('ROLLBACK');
+      throw erro;
+    } finally {
+      client.release();
+    }
+  }
+
+  // 4b. ACEITAR REAGENDAMENTO -> revalida o novo horario (decisao b) e aplica
+  const horarios = await this.disponibilidadeService.horariosDoDia(
+    profissional.id,
+    sol.nova_data,
+  );
+  const slot = horarios.find((h) => h.hora_inicio === sol.nova_hora_inicio);
+  if (!slot || !slot.disponivel) {
+    throw new ConflictException('O horário solicitado não está mais disponível');
+  }
+
+  const client = await this.db.getClient();
+  try {
+    await client.query('BEGIN');
+
+    // a antiga vira REAGENDADO (libera o slot, deixa o rastro)
+    await client.query(
+      `UPDATE agendamento SET status = 'REAGENDADO' WHERE id = $1`,
+      [sol.id_agendamento],
+    );
+
+    // cria a nova no horario novo, MESMO contexto, ja CONFIRMADO, ligada a antiga
+    await client.query(
+      `INSERT INTO agendamento
+         (id_clinica, id_profissional, id_paciente, data, hora_inicio, hora_fim, status, reagendado_de)
+       VALUES ($1, $2, $3, $4, $5, $6, 'CONFIRMADO', $7)`,
+      [sol.id_clinica, profissional.id, sol.id_paciente, sol.nova_data, sol.nova_hora_inicio, sol.nova_hora_fim, sol.id_agendamento],
+    );
+
+    // solicitacao -> ACEITA
+    await client.query(
+      `UPDATE solicitacao_consulta SET status = 'ACEITA', respondido_em = now() WHERE id = $1`,
+      [idSolicitacao],
+    );
+
+    await client.query('COMMIT');
+    return { mensagem: 'Reagendamento aceito' };
+  } catch (erro: any) {
+    await client.query('ROLLBACK');
+    if (erro?.code === '23505') {
+      throw new ConflictException('O horário solicitado acabou de ser ocupado');
+    }
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
 
 
 }
