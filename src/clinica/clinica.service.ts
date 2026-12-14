@@ -1,12 +1,12 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { DisponibilidadeService } from '../disponibilidade/disponibilidade.service'; // <-- NOVO
+import { DisponibilidadeService } from '../disponibilidade/disponibilidade.service'; 
 
 @Injectable()
 export class ClinicaService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly disponibilidadeService: DisponibilidadeService, // <-- NOVO
+    private readonly disponibilidadeService: DisponibilidadeService, 
   ) {}
 
   async solicitar(idUsuario: string, idClinica: string): Promise<any> {
@@ -454,7 +454,7 @@ export class ClinicaService {
     return resultado.rows;
   }
 
-  async resumoPaciente(idUsuario: string, idPaciente: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  async resumoPaciente(idUsuario: string, idPaciente: string): Promise<any> {    
   // 1. traduz o usuario logado -> id da clinica
   const adminResult = await this.db.query(
     `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
@@ -508,7 +508,7 @@ export class ClinicaService {
 }
 
 
-async definirValorConsulta(idUsuario: string, idPaciente: string, valor: number): Promise<any> {   // <-- NOVO (metodo inteiro)
+async definirValorConsulta(idUsuario: string, idPaciente: string, valor: number): Promise<any> {   
   // 1. traduz o usuario logado -> id da clinica
   const adminResult = await this.db.query(
     `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
@@ -533,7 +533,7 @@ async definirValorConsulta(idUsuario: string, idPaciente: string, valor: number)
   return resultado.rows[0];
 }
 
-async pagamentosPaciente(idUsuario: string, idPaciente: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+async pagamentosPaciente(idUsuario: string, idPaciente: string): Promise<any> { 
   // 1. traduz o usuario logado -> id da clinica
   const adminResult = await this.db.query(
     `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
@@ -582,7 +582,7 @@ async pagamentosPaciente(idUsuario: string, idPaciente: string): Promise<any> { 
   };
 }
 
-async atualizarStatusPagamento(   // <-- NOVO (metodo inteiro)
+async atualizarStatusPagamento(    
   idUsuario: string,
   idPagamento: string,
   acao: 'PAGAR' | 'CANCELAR' | 'REEMBOLSAR',
@@ -649,7 +649,7 @@ async atualizarStatusPagamento(   // <-- NOVO (metodo inteiro)
   return r.rows[0];
 }
 
-async profissionaisDaClinica(idUsuario: string, busca?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+async profissionaisDaClinica(idUsuario: string, busca?: string): Promise<any[]> {   
   // 1. traduz o usuario logado -> id da clinica
   const adminResult = await this.db.query(
     `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
@@ -685,7 +685,7 @@ async profissionaisDaClinica(idUsuario: string, busca?: string): Promise<any[]> 
   return resultado.rows;
 }
 
-async acompanhamento(idUsuario: string, mes?: string): Promise<any[]> {   // <-- MUDOU (agora recebe mes)
+async acompanhamento(idUsuario: string, mes?: string): Promise<any[]> {   
   // 1. traduz o usuario logado -> id da clinica
   const adminResult = await this.db.query(
     `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
@@ -696,8 +696,8 @@ async acompanhamento(idUsuario: string, mes?: string): Promise<any[]> {   // <--
     throw new NotFoundException('Clínica não encontrada');
   }
 
-  // mes de referencia: "YYYY-MM" -> primeiro dia do mes; sem mes = mes atual // <-- NOVO
-  const refMes = mes ? `${mes}-01` : null;                                    // <-- NOVO
+  // mes de referencia: "YYYY-MM" -> primeiro dia do mes; sem mes = mes atual 
+  const refMes = mes ? `${mes}-01` : null;                                    
 
   // 2. um card por profissional ATIVO da clinica, com os indicadores
   const resultado = await this.db.query(

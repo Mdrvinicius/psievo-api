@@ -32,6 +32,7 @@
     "class-validator": "^0.15.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdfmake": "^0.3.16",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.38.1",

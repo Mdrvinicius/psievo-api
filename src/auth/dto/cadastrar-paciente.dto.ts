@@ -4,7 +4,7 @@ import { IsCPF } from '../../common/documento.validators';
 
 export class CadastrarPacienteDto extends DadosAcessoDto {
   
-  @IsCPF({ message: 'CPF inválido' })     // <-- MUDOU (substituiu @IsString + @Length)
+  @IsCPF({ message: 'CPF inválido' })     
   cpf: string;
 
   @IsDateString({}, { message: 'A data de nascimento deve estar no formato AAAA-MM-DD' })

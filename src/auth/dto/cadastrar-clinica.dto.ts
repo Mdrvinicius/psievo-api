@@ -7,7 +7,7 @@ export class CadastrarClinicaDto extends DadosAcessoDto {
   @IsNotEmpty({ message: 'O nome da clínica é obrigatório' })
   nomeClinica: string;
 
-  @IsCNPJ({ message: 'CNPJ inválido' })     // <-- MUDOU (substituiu @IsString + @Length)
+  @IsCNPJ({ message: 'CNPJ inválido' })     
   cnpj: string;
 
   @IsOptional()

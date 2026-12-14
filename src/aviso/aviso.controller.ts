@@ -37,11 +37,11 @@ export class AvisoController {
     return this.avisoService.removerAviso(req.user.userId, idAviso);
   }
 
-   @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PACIENTE')                     // <-- NOVO (o PACIENTE lê os avisos dele)
-  @Get('meus')                           // <-- NOVO
-  async meus(@Request() req: any, @Query('idProfissional') idProfissional?: string) {   // <-- NOVO
-    return this.avisoService.avisosDoPaciente(req.user.userId, idProfissional);   // <-- NOVO
+   @UseGuards(JwtAuthGuard, RolesGuard)  
+  @Roles('PACIENTE')                   
+  @Get('meus')                          
+  async meus(@Request() req: any, @Query('idProfissional') idProfissional?: string) {  
+    return this.avisoService.avisosDoPaciente(req.user.userId, idProfissional);   
   }
 
   

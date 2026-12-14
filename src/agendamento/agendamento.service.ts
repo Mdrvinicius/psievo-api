@@ -62,7 +62,7 @@ export class AgendamentoService {
 
     async criar(
   idUsuario: string,
-  dados: { idProfissional: string; data: string; horaInicio: string; horaFim: string; idClinica?: string },   // <-- MUDOU (ganhou idClinica opcional)
+  dados: { idProfissional: string; data: string; horaInicio: string; horaFim: string; idClinica?: string },   
 ): Promise<any> {
   // 1. traduz o usuario logado -> id do paciente
   const pacienteResult = await this.db.query(
@@ -74,11 +74,11 @@ export class AgendamentoService {
     throw new NotFoundException('Paciente não encontrado');
   }
 
-  // normaliza o contexto: vazio/ausente vira null (= autonomo)   // <-- NOVO
-  const idClinica = dados.idClinica || null;   // <-- NOVO
+  // normaliza o contexto: vazio/ausente vira null (= autonomo)   
+  const idClinica = dados.idClinica || null;   
 
   // 2. valida acesso: vinculo direto OU atribuicao de clinica   // <-- MUDOU (saiu a query de vinculo inline)
-  await this.validarAcesso(paciente.id, dados.idProfissional, idClinica);   // <-- NOVO
+  await this.validarAcesso(paciente.id, dados.idProfissional, idClinica);   
 
   // 3. confere que o horario esta REALMENTE disponivel (reusa a logica do dia)
   const horarios = await this.disponibilidadeService.horariosDoDia(
@@ -229,7 +229,7 @@ export class AgendamentoService {
     }));
   }
 
-  async realizar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+  async realizar(idUsuario: string, idAgendamento: string): Promise<any> {  
   // 1. traduz o usuario logado -> id do profissional (igual ao responder)
   const profResult = await this.db.query(
     `SELECT id FROM profissional WHERE id_usuario = $1`,
@@ -313,7 +313,7 @@ export class AgendamentoService {
   }
 }
 
-async faltar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+async faltar(idUsuario: string, idAgendamento: string): Promise<any> {  
   // 1. traduz o usuario logado -> id do profissional
   const profResult = await this.db.query(
     `SELECT id FROM profissional WHERE id_usuario = $1`,
@@ -395,7 +395,7 @@ async faltar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- 
   }
 }
 
-async cancelar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+async cancelar(idUsuario: string, idAgendamento: string): Promise<any> {  
   // 1. traduz o usuario logado -> id do profissional
   const profResult = await this.db.query(
     `SELECT id FROM profissional WHERE id_usuario = $1`,
@@ -435,7 +435,7 @@ async cancelar(idUsuario: string, idAgendamento: string): Promise<any> {   // <-
 }
 
 
-async reagendar(   // <-- NOVO (metodo inteiro)
+async reagendar(  
   idUsuario: string,
   idAgendamento: string,
   dados: { data: string; horaInicio: string; horaFim: string },
@@ -514,7 +514,7 @@ async reagendar(   // <-- NOVO (metodo inteiro)
   }
 }
 
-async meusHorarios(idUsuario: string, data: string, ignorar?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+async meusHorarios(idUsuario: string, data: string, ignorar?: string): Promise<any[]> {  
   // 1. traduz o usuario logado -> id do profissional (e a propria agenda dele)
   const profResult = await this.db.query(
     `SELECT id FROM profissional WHERE id_usuario = $1`,
@@ -547,7 +547,7 @@ async meusHorarios(idUsuario: string, data: string, ignorar?: string): Promise<a
   return slots;
 }
 
-async meusAgendamentos(idUsuario: string, aba?: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+async meusAgendamentos(idUsuario: string, aba?: string): Promise<any[]> {  
   // 1. traduz o usuario logado -> id do paciente
   const pacienteResult = await this.db.query(
     `SELECT id FROM paciente WHERE id_usuario = $1`,
@@ -598,7 +598,7 @@ async meusAgendamentos(idUsuario: string, aba?: string): Promise<any[]> {   // <
   return resultado.rows.map((r) => ({ ...r, origem: r.nome_clinica ?? 'Autônomo' }));
 }
 
-async solicitarReagendamento(   // <-- NOVO (metodo inteiro)
+async solicitarReagendamento(  
   idUsuario: string,
   idAgendamento: string,
   dados: { data: string; horaInicio: string; horaFim: string },
@@ -643,7 +643,7 @@ async solicitarReagendamento(   // <-- NOVO (metodo inteiro)
   }
 }
 
-async solicitarCancelamento(idUsuario: string, idAgendamento: string): Promise<any> {   // <-- NOVO (metodo inteiro)
+async solicitarCancelamento(idUsuario: string, idAgendamento: string): Promise<any> {  
   // 1. traduz o usuario -> paciente
   const pacienteResult = await this.db.query(
     `SELECT id FROM paciente WHERE id_usuario = $1`,
@@ -684,7 +684,7 @@ async solicitarCancelamento(idUsuario: string, idAgendamento: string): Promise<a
   }
 }
 
-async solicitacoesConsulta(idUsuario: string): Promise<any[]> {   // <-- NOVO (metodo inteiro)
+async solicitacoesConsulta(idUsuario: string): Promise<any[]> {  
   // 1. traduz o usuario -> profissional
   const profResult = await this.db.query(
     `SELECT id FROM profissional WHERE id_usuario = $1`,
@@ -718,7 +718,7 @@ async solicitacoesConsulta(idUsuario: string): Promise<any[]> {   // <-- NOVO (m
   return resultado.rows;
 }
 
-async responderSolicitacao(   // <-- NOVO (metodo inteiro)
+async responderSolicitacao(  
   idUsuario: string,
   idSolicitacao: string,
   acao: 'ACEITAR' | 'RECUSAR',

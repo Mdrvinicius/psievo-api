@@ -165,7 +165,7 @@ export class AuthService {
       return profissionalResult.rows[0];
     } catch (erro) {
       await client.query('ROLLBACK');
-      throw this.tratarErroBanco(erro); // <-- MUDOU     // <-- MUDOU (antes era "throw erro")
+      throw this.tratarErroBanco(erro); 
     } finally {
       client.release();
     }
@@ -395,7 +395,7 @@ export class AuthService {
 
     // 3. busca o nome na tabela de perfil certa
     const colunas =
-      usuario.papel === 'PROFISSIONAL' ? 'id, nome, profissao' : 'id, nome'; // <-- MUDOU
+      usuario.papel === 'PROFISSIONAL' ? 'id, nome, profissao' : 'id, nome';
     const perfilResult = await this.db.query(
       `SELECT ${colunas} FROM ${tabelaPerfil} WHERE id_usuario = $1`, // <-- MUDOU (usa ${colunas})
       [idUsuario],
@@ -406,16 +406,16 @@ export class AuthService {
     }
 
         // busca o nome da clinica, so para ADMIN
-    let nomeClinica: string | null = null;                              // <-- NOVO
-    if (usuario.papel === 'ADMIN') {                                    // <-- NOVO
-      const clinicaResult = await this.db.query(                        // <-- NOVO
+    let nomeClinica: string | null = null;                              
+    if (usuario.papel === 'ADMIN') {                          
+      const clinicaResult = await this.db.query(                
         `SELECT c.nome
          FROM clinica c
          JOIN administrador a ON a.id_clinica = c.id
          WHERE a.id_usuario = $1`,
         [idUsuario],
       );
-      nomeClinica = clinicaResult.rows[0]?.nome ?? null;                // <-- NOVO
+      nomeClinica = clinicaResult.rows[0]?.nome ?? null;       
     }
 
     // 4. monta a resposta com os dados que o front precisa

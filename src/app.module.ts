@@ -10,13 +10,14 @@ import { VinculoModule } from './vinculo/vinculo.module';
 import { DisponibilidadeModule } from './disponibilidade/disponibilidade.module';
 import { AgendamentoModule } from './agendamento/agendamento.module';
 import { ClinicaModule } from './clinica/clinica.module';
-import { ProntuarioModule } from './prontuario/prontuario.module';   // <-- NOVO
+import { ProntuarioModule } from './prontuario/prontuario.module';   
 import { AvisoModule } from './aviso/aviso.module';
 import { RelatorioModule } from './relatorio/relatorio.module';
+import { RelatorioClinicaModule } from './relatorio-clinica/relatorio-clinica.module'; 
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, EmailModule, ProfissionalModule, VinculoModule, 
-    DisponibilidadeModule, AgendamentoModule, ClinicaModule, ProntuarioModule, AvisoModule, RelatorioModule],
+    DisponibilidadeModule, AgendamentoModule, ClinicaModule, ProntuarioModule, AvisoModule, RelatorioModule, RelatorioClinicaModule,],
   controllers: [AppController],
   providers: [AppService],
 })

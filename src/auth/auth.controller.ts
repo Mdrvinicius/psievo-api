@@ -25,7 +25,7 @@ export class AuthController {
     @UseGuards(JwtAuthGuard)
   @Get('me')
   async me(@Request() req: any) {
-    return this.authService.buscarMeusDados(req.user.userId);   // <-- MUDOU (antes era "return req.user")
+    return this.authService.buscarMeusDados(req.user.userId);   
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -51,18 +51,18 @@ export class AuthController {
     return this.authService.cadastrarClinica(dados);              
   }
 
-  @Post('recuperar-senha')                                        // <-- NOVO (rota inteira)
-  async recuperarSenha(@Body() dados: RecuperarSenhaDto) {        // <-- NOVO
-    await this.authService.solicitarRecuperacao(dados.email);     // <-- NOVO
-    return {                                                      // <-- NOVO
+  @Post('recuperar-senha')                                        
+  async recuperarSenha(@Body() dados: RecuperarSenhaDto) {     
+    await this.authService.solicitarRecuperacao(dados.email);    
+    return {                                                      
       mensagem: 'Se este email estiver cadastrado, enviaremos um link de recuperação.',
     };
   }
 
-  @Post('trocar-senha')                                     // <-- NOVO (rota inteira)
-  async trocarSenha(@Body() dados: TrocarSenhaDto) {        // <-- NOVO
-    await this.authService.trocarSenha(dados.token, dados.novaSenha);   // <-- NOVO
-    return { mensagem: 'Senha alterada com sucesso' };      // <-- NOVO
+  @Post('trocar-senha')                                   
+  async trocarSenha(@Body() dados: TrocarSenhaDto) {      
+    await this.authService.trocarSenha(dados.token, dados.novaSenha);   
+    return { mensagem: 'Senha alterada com sucesso' };      
   }
 
   @Get('email-teste')                                    

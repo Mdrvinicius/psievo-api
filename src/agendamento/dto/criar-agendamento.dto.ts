@@ -16,7 +16,7 @@ export class CriarAgendamentoDto {
   @Matches(HORA, { message: 'Hora de fim inválida (use HH:mm)' })
   horaFim: string;
 
-  @IsOptional()   // <-- NOVO
-  @IsUUID('4', { message: 'id da clínica inválido' })   // <-- NOVO
-  idClinica?: string;   // <-- NOVO
+  @IsOptional()  
+  @IsUUID('4', { message: 'id da clínica inválido' })
+  idClinica?: string;  
 }

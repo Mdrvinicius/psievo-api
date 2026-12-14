@@ -19,44 +19,44 @@ export class AgendamentoController {
     @Request() req: any,
     @Query('idProfissional') idProfissional: string,
     @Query('data') data: string,
-    @Query('idClinica') idClinica?: string,   // <-- NOVO (opcional: so vem quando for pela clinica)
+    @Query('idClinica') idClinica?: string,   
   ) {
     return this.agendamentoService.horariosDisponiveis(
       req.user.userId,
       idProfissional,
       data,
-      idClinica || null,   // <-- MUDOU (antes passava so 3 args; agora manda o contexto)
+      idClinica || null, 
     );
   }
 
 
-  @UseGuards(JwtAuthGuard, RolesGuard)       // <-- NOVO
-  @Roles('PACIENTE')                         // <-- NOVO
-  @Post()                                    // <-- NOVO
-  async criar(@Request() req: any, @Body() dados: CriarAgendamentoDto) {   // <-- NOVO
-    return this.agendamentoService.criar(req.user.userId, dados);   // <-- NOVO
+  @UseGuards(JwtAuthGuard, RolesGuard)      
+  @Roles('PACIENTE')                       
+  @Post()                               
+  async criar(@Request() req: any, @Body() dados: CriarAgendamentoDto) {  
+    return this.agendamentoService.criar(req.user.userId, dados);   
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)                     // <-- NOVO
-  @Roles('PROFISSIONAL')                                   // <-- NOVO
-  @Patch(':id/responder')                                 // <-- NOVO
-  async responder(                                        // <-- NOVO
-    @Request() req: any,                                  // <-- NOVO
-    @Param('id') idAgendamento: string,                   // <-- NOVO
-    @Body() dados: ResponderAgendamentoDto,               // <-- NOVO
-  ) {                                                      // <-- NOVO
-    return this.agendamentoService.responder(             // <-- NOVO
-      req.user.userId,                                    // <-- NOVO
-      idAgendamento,                                      // <-- NOVO
-      dados.acao,                                         // <-- NOVO
-    );                                                     // <-- NOVO
+  @UseGuards(JwtAuthGuard, RolesGuard)                     
+  @Roles('PROFISSIONAL')                                   
+  @Patch(':id/responder')                                 
+  async responder(                                        
+    @Request() req: any,                                  
+    @Param('id') idAgendamento: string,                   
+    @Body() dados: ResponderAgendamentoDto,               
+  ) {                                                      
+    return this.agendamentoService.responder(             
+      req.user.userId,                                    
+      idAgendamento,                                      
+      dados.acao,                                         
+    );                                                     
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)       // <-- NOVO
-  @Roles('PROFISSIONAL')                     // <-- NOVO
-  @Get('pendentes')                          // <-- NOVO
-  async pendentes(@Request() req: any) {     // <-- NOVO
-    return this.agendamentoService.pendentes(req.user.userId);   // <-- NOVO
+  @UseGuards(JwtAuthGuard, RolesGuard)       
+  @Roles('PROFISSIONAL')                     
+  @Get('pendentes')                          
+  async pendentes(@Request() req: any) {     
+    return this.agendamentoService.pendentes(req.user.userId);   
   }
 
     @UseGuards(JwtAuthGuard, RolesGuard)
@@ -66,90 +66,90 @@ export class AgendamentoController {
     return this.agendamentoService.agendaDoProfissional(req.user.userId, data);
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO (só o profissional marca a própria consulta)
-  @Patch(':id/realizar')                 // <-- NOVO
-  async realizar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
-    return this.agendamentoService.realizar(req.user.userId, idAgendamento);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Patch(':id/realizar')                 
+  async realizar(@Request() req: any, @Param('id') idAgendamento: string) {   
+    return this.agendamentoService.realizar(req.user.userId, idAgendamento);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO
-  @Patch(':id/faltar')                   // <-- NOVO
-  async faltar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
-    return this.agendamentoService.faltar(req.user.userId, idAgendamento);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Patch(':id/faltar')                   
+  async faltar(@Request() req: any, @Param('id') idAgendamento: string) {   
+    return this.agendamentoService.faltar(req.user.userId, idAgendamento);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO
-  @Patch(':id/cancelar')                 // <-- NOVO
-  async cancelar(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
-    return this.agendamentoService.cancelar(req.user.userId, idAgendamento);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Patch(':id/cancelar')                 
+  async cancelar(@Request() req: any, @Param('id') idAgendamento: string) {   
+    return this.agendamentoService.cancelar(req.user.userId, idAgendamento);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO
-  @Patch(':id/reagendar')                // <-- NOVO
-  async reagendar(                       // <-- NOVO
-    @Request() req: any,                 // <-- NOVO
-    @Param('id') idAgendamento: string,  // <-- NOVO
-    @Body() dados: ReagendarAgendamentoDto,   // <-- NOVO
-  ) {                                    // <-- NOVO
-    return this.agendamentoService.reagendar(req.user.userId, idAgendamento, dados);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Patch(':id/reagendar')                
+  async reagendar(                       
+    @Request() req: any,                 
+    @Param('id') idAgendamento: string,  
+    @Body() dados: ReagendarAgendamentoDto,   
+  ) {                                    
+    return this.agendamentoService.reagendar(req.user.userId, idAgendamento, dados);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO
-  @Get('meus-horarios')                  // <-- NOVO
-  async meusHorarios(                    // <-- NOVO
-    @Request() req: any,                 // <-- NOVO
-    @Query('data') data: string,         // <-- NOVO
-    @Query('ignorar') ignorar?: string,  // <-- NOVO
-  ) {                                    // <-- NOVO
-    return this.agendamentoService.meusHorarios(req.user.userId, data, ignorar);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Get('meus-horarios')                  
+  async meusHorarios(                    
+    @Request() req: any,                 
+    @Query('data') data: string,         
+    @Query('ignorar') ignorar?: string,  
+  ) {                                    
+    return this.agendamentoService.meusHorarios(req.user.userId, data, ignorar);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PACIENTE')                     // <-- NOVO (o paciente vê os agendamentos DELE)
-  @Get('meus')                           // <-- NOVO
-  async meus(@Request() req: any, @Query('aba') aba?: string) {   // <-- NOVO
-    return this.agendamentoService.meusAgendamentos(req.user.userId, aba);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PACIENTE')                      
+  @Get('meus')                           
+  async meus(@Request() req: any, @Query('aba') aba?: string) {   
+    return this.agendamentoService.meusAgendamentos(req.user.userId, aba);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
-  @Roles('PACIENTE')                                // <-- NOVO
-  @Post(':id/solicitar-reagendamento')             // <-- NOVO
-  async solicitarReagendamento(                    // <-- NOVO
-    @Request() req: any,                           // <-- NOVO
-    @Param('id') idAgendamento: string,            // <-- NOVO
-    @Body() dados: ReagendarAgendamentoDto,         // <-- NOVO
-  ) {                                              // <-- NOVO
-    return this.agendamentoService.solicitarReagendamento(req.user.userId, idAgendamento, dados);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)              
+  @Roles('PACIENTE')                                
+  @Post(':id/solicitar-reagendamento')             
+  async solicitarReagendamento(                    
+    @Request() req: any,                           
+    @Param('id') idAgendamento: string,            
+    @Body() dados: ReagendarAgendamentoDto,         
+  ) {                                              
+    return this.agendamentoService.solicitarReagendamento(req.user.userId, idAgendamento, dados);   
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)              // <-- NOVO
-  @Roles('PACIENTE')                                // <-- NOVO
-  @Post(':id/solicitar-cancelamento')              // <-- NOVO
-  async solicitarCancelamento(@Request() req: any, @Param('id') idAgendamento: string) {   // <-- NOVO
-    return this.agendamentoService.solicitarCancelamento(req.user.userId, idAgendamento);   // <-- NOVO
+  @UseGuards(JwtAuthGuard, RolesGuard)              
+  @Roles('PACIENTE')                                
+  @Post(':id/solicitar-cancelamento')              
+  async solicitarCancelamento(@Request() req: any, @Param('id') idAgendamento: string) {   
+    return this.agendamentoService.solicitarCancelamento(req.user.userId, idAgendamento);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)   // <-- NOVO
-  @Roles('PROFISSIONAL')                 // <-- NOVO
-  @Get('solicitacoes')                   // <-- NOVO
-  async solicitacoes(@Request() req: any) {   // <-- NOVO
-    return this.agendamentoService.solicitacoesConsulta(req.user.userId);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)   
+  @Roles('PROFISSIONAL')                 
+  @Get('solicitacoes')                   
+  async solicitacoes(@Request() req: any) {   
+    return this.agendamentoService.solicitacoesConsulta(req.user.userId);   
   }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)         // <-- NOVO
-  @Roles('PROFISSIONAL')                       // <-- NOVO
-  @Patch('solicitacoes/:id')                   // <-- NOVO
-  async responderSolicitacao(                  // <-- NOVO
-    @Request() req: any,                       // <-- NOVO
-    @Param('id') idSolicitacao: string,        // <-- NOVO
-    @Body() dados: ResponderSolicitacaoDto,     // <-- NOVO
-  ) {                                          // <-- NOVO
-    return this.agendamentoService.responderSolicitacao(req.user.userId, idSolicitacao, dados.acao);   // <-- NOVO
+    @UseGuards(JwtAuthGuard, RolesGuard)         
+  @Roles('PROFISSIONAL')                       
+  @Patch('solicitacoes/:id')                   
+  async responderSolicitacao(                  
+    @Request() req: any,                       
+    @Param('id') idSolicitacao: string,        
+    @Body() dados: ResponderSolicitacaoDto,     
+  ) {                                          
+    return this.agendamentoService.responderSolicitacao(req.user.userId, idSolicitacao, dados.acao);   
   }
 
 }

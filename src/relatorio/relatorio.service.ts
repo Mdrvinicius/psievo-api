@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { PdfService } from '../pdf/pdf.service'; // <-- NOVO
 
 @Injectable()
 export class RelatorioService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService,
+    private readonly pdfService: PdfService,
+  )
+   {}
 
   async financeiro(idUsuario: string, mes?: string): Promise<any> {
     // 1. traduz o usuario logado -> id do profissional
@@ -124,5 +128,145 @@ export class RelatorioService {
     };
 
     return { totais, origens };
+  }
+
+    async financeiroPdf(idUsuario: string, mes?: string): Promise<Buffer> {   // <-- NOVO
+    const dados = await this.financeiro(idUsuario, mes); // reusa o calculo que ja existe
+    const doc = this.docFinanceiro(dados, mes);
+    return this.pdfService.gerar(doc);
+  }
+
+  // formata numero -> "R$ 1.234,56"
+  private brl(n: number): string {   // <-- NOVO
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+  }
+
+  // "2026-11" (ou mes atual) -> "Novembro/2026"
+  private mesExtenso(mes?: string): string {   // <-- NOVO
+    if (!mes) {
+      const d = new Date();
+      mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    const [ano, m] = mes.split('-');
+    const nomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+                   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    return `${nomes[Number(m) - 1]}/${ano}`;
+  }
+
+  // monta a definicao do documento (layout) a partir dos dados do financeiro
+  private docFinanceiro(dados: any, mes?: string): any {   // <-- NOVO
+    const { totais, origens } = dados;
+
+    const corpo = [
+      [
+        { text: 'Origem', bold: true, fillColor: '#f0f2f5' },
+        { text: 'Faturado', bold: true, fillColor: '#f0f2f5', alignment: 'right' },
+        { text: 'Comissão', bold: true, fillColor: '#f0f2f5', alignment: 'right' },
+        { text: 'Líquido', bold: true, fillColor: '#f0f2f5', alignment: 'right' },
+      ],
+      ...origens.map((o: any) => [
+        o.origem,
+        { text: this.brl(o.faturado), alignment: 'right' },
+        { text: `${this.brl(o.comissao)} (${o.comissao_percentual}%)`, alignment: 'right' },
+        { text: this.brl(o.liquido), alignment: 'right' },
+      ]),
+      [
+        { text: 'Total', bold: true },
+        { text: this.brl(totais.faturamento), bold: true, alignment: 'right' },
+        { text: this.brl(totais.faturamento - totais.liquido), bold: true, alignment: 'right' },
+        { text: this.brl(totais.liquido), bold: true, alignment: 'right' },
+      ],
+    ];
+
+    const kpi = (rotulo: string, valor: number) => ({
+      text: [
+        { text: `${rotulo}\n`, color: '#666', fontSize: 9 },
+        { text: this.brl(valor), bold: true, fontSize: 13 },
+      ],
+    });
+
+    return {
+      pageMargins: [40, 50, 40, 40],
+      defaultStyle: { font: 'Roboto', fontSize: 10 },
+      content: [
+        { text: 'Relatório Financeiro', fontSize: 18, bold: true },
+        { text: this.mesExtenso(mes), color: '#666', margin: [0, 2, 0, 14] },
+        {
+          columns: [
+            kpi('Faturamento', totais.faturamento),
+            kpi('Recebido', totais.recebido),
+            kpi('Pendente', totais.pendente),
+            kpi('Líquido', totais.liquido),
+          ],
+          columnGap: 10,
+          margin: [0, 0, 0, 16],
+        },
+        {
+          table: { headerRows: 1, widths: ['*', 'auto', 'auto', 'auto'], body: corpo },
+          layout: 'lightHorizontalLines',
+        },
+      ],
+    };
+  }
+
+    async atendimentoPdf(idUsuario: string, mes?: string): Promise<Buffer> {   // <-- NOVO
+    const dados = await this.atendimento(idUsuario, mes); // reusa o calculo que ja existe
+    const doc = this.docAtendimento(dados, mes);
+    return this.pdfService.gerar(doc);
+  }
+
+  private docAtendimento(dados: any, mes?: string): any {   // <-- NOVO
+    const { totais, origens } = dados;
+
+    const cab = (t: string, a: string = 'right') =>
+      ({ text: t, bold: true, fillColor: '#f0f2f5', alignment: a });
+
+    const corpo = [
+      [cab('Origem', 'left'), cab('Agendados'), cab('Realizados'), cab('Cancelados'), cab('Faltas')],
+      ...origens.map((o: any) => [
+        o.origem,
+        { text: String(o.agendados), alignment: 'right' },
+        { text: String(o.realizados), alignment: 'right' },
+        { text: String(o.cancelados), alignment: 'right' },
+        { text: String(o.faltas), alignment: 'right' },
+      ]),
+      [
+        { text: 'Total', bold: true },
+        { text: String(totais.agendados), bold: true, alignment: 'right' },
+        { text: String(totais.realizados), bold: true, alignment: 'right' },
+        { text: String(totais.cancelados), bold: true, alignment: 'right' },
+        { text: String(totais.faltas), bold: true, alignment: 'right' },
+      ],
+    ];
+
+    const kpi = (rotulo: string, valor: string) => ({
+      text: [
+        { text: `${rotulo}\n`, color: '#666', fontSize: 9 },
+        { text: valor, bold: true, fontSize: 13 },
+      ],
+    });
+
+    return {
+      pageMargins: [40, 50, 40, 40],
+      defaultStyle: { font: 'Roboto', fontSize: 10 },
+      content: [
+        { text: 'Relatório de Atendimento', fontSize: 18, bold: true },
+        { text: this.mesExtenso(mes), color: '#666', margin: [0, 2, 0, 14] },
+        {
+          columns: [
+            kpi('Realizados', String(totais.realizados)),
+            kpi('Cancelados', String(totais.cancelados)),
+            kpi('Faltas', String(totais.faltas)),
+            kpi('Taxa de comparecimento', `${totais.taxa_comparecimento}%`),
+          ],
+          columnGap: 10,
+          margin: [0, 0, 0, 16],
+        },
+        {
+          table: { headerRows: 1, widths: ['*', 'auto', 'auto', 'auto', 'auto'], body: corpo },
+          layout: 'lightHorizontalLines',
+        },
+      ],
+    };
   }
 }

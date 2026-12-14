@@ -5,7 +5,7 @@ import { DatabaseService } from '../database/database.service';
 export class ProntuarioService {
   constructor(private readonly db: DatabaseService) {}
 
-  async listarProntuarios(
+    async listarProntuarios(
     idUsuario: string,
     filtros: { status?: string; busca?: string },
   ): Promise<any[]> {
@@ -22,31 +22,33 @@ export class ProntuarioService {
     // "tem relacao ativa" = vinculo direto ATIVO OU atribuicao ativa com este profissional
     const temRelacaoAtiva = `(
       EXISTS (SELECT 1 FROM vinculo v
-              WHERE v.id_paciente = pr.id_paciente
-                AND v.id_profissional = pr.id_profissional
+              WHERE v.id_paciente = p.id
+                AND v.id_profissional = $1
                 AND v.status = 'ATIVO')
       OR EXISTS (SELECT 1 FROM atribuicao a
-                 WHERE a.id_paciente = pr.id_paciente
-                   AND a.id_profissional = pr.id_profissional
+                 WHERE a.id_paciente = p.id
+                   AND a.id_profissional = $1
                    AND a.ativo = true)
     )`;
 
-    const condicoes: string[] = [`pr.id_profissional = $1`];
+    // "tem prontuario" = ja existe registro clinico deste prof com este paciente
+    const temProntuario = `pr.id IS NOT NULL`;
+
     const valores: any[] = [profissional.id];
-    let i = 2;
+    let filtroAba: string;
 
     if (filtros.busca) {
-      // com busca: procura por nome/codigo em qualquer aba
-      condicoes.push(`(p.nome ILIKE $${i} OR p.codigo = $${i + 1})`);
+      // busca: qualquer paciente do universo (relacao ativa OU prontuario) por nome/codigo
       valores.push(`%${filtros.busca}%`);
       valores.push(filtros.busca);
-      i += 2;
+      filtroAba = `(${temRelacaoAtiva} OR ${temProntuario})
+                   AND (p.nome ILIKE $2 OR p.codigo = $3)`;
     } else if (filtros.status === 'DESVINCULADOS') {
-      // aba Desvinculados: tem prontuario mas NENHUMA relacao ativa
-      condicoes.push(`NOT ${temRelacaoAtiva}`);
+      // aba Desvinculados: tem prontuario (historico) mas NENHUMA relacao ativa
+      filtroAba = `${temProntuario} AND NOT ${temRelacaoAtiva}`;
     } else {
-      // aba Ativos (padrao): tem relacao ativa
-      condicoes.push(temRelacaoAtiva);
+      // aba Ativos (padrao): tem relacao ativa, mesmo sem prontuario/evolucao ainda
+      filtroAba = temRelacaoAtiva;
     }
 
     const sql = `
@@ -56,10 +58,10 @@ export class ProntuarioService {
         p.codigo,
         (SELECT MAX(e.criado_em)::text FROM evolucao e WHERE e.id_prontuario = pr.id) AS ultimo_registro,
         (SELECT COUNT(*)::int        FROM evolucao e WHERE e.id_prontuario = pr.id) AS registros
-      FROM prontuario pr
-      JOIN paciente p ON p.id = pr.id_paciente
-      WHERE ${condicoes.join(' AND ')}
-      ORDER BY ultimo_registro DESC NULLS LAST
+      FROM paciente p
+      LEFT JOIN prontuario pr ON pr.id_paciente = p.id AND pr.id_profissional = $1
+      WHERE ${filtroAba}
+      ORDER BY ultimo_registro DESC NULLS LAST, p.nome
     `;
     const resultado = await this.db.query(sql, valores);
     return resultado.rows;
