@@ -1,0 +1,110 @@
+﻿------------------------------------|---------|----------|---------|---------|-------------------
+File                                | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+------------------------------------|---------|----------|---------|---------|-------------------
+All files                           |   99.95 |    90.92 |   99.66 |   99.94 |                   
+ src                                |     100 |    83.33 |     100 |     100 |                   
+  app.controller.ts                 |     100 |       75 |     100 |     100 | 6                 
+  app.module.ts                     |     100 |      100 |     100 |     100 |                   
+  app.service.ts                    |     100 |      100 |     100 |     100 |                   
+  main.ts                           |     100 |      100 |     100 |     100 |                   
+ src/agendamento                    |     100 |    94.56 |     100 |     100 |                   
+  agendamento.controller.ts         |     100 |    76.92 |     100 |     100 | 13,36-150         
+  agendamento.module.ts             |     100 |      100 |     100 |     100 |                   
+  agendamento.service.ts            |     100 |    97.46 |     100 |     100 | 8,275,357         
+ src/agendamento/dto                |     100 |      100 |     100 |     100 |                   
+  criar-agendamento.dto.ts          |     100 |      100 |     100 |     100 |                   
+  reagendar-agendamento.dto.ts      |     100 |      100 |     100 |     100 |                   
+  responder-agendamento.dto.ts      |     100 |      100 |     100 |     100 |                   
+  responder-solicitacao.dto.ts      |     100 |      100 |     100 |     100 |                   
+ src/auth                           |   99.56 |       87 |   96.66 |   99.53 |                   
+  auth.controller.ts                |     100 |       75 |     100 |     100 | 16-63             
+  auth.module.ts                    |   91.66 |      100 |       0 |      90 | 17                
+  auth.service.ts                   |     100 |    91.93 |     100 |     100 | 20-22,103         
+  jwt-auth.guard.ts                 |     100 |      100 |     100 |     100 |                   
+  jwt.strategy.ts                   |     100 |       75 |     100 |     100 | 8                 
+  roles.decorator.ts                |     100 |      100 |     100 |     100 |                   
+  roles.guard.ts                    |     100 |      100 |     100 |     100 |                   
+ src/auth/dto                       |     100 |      100 |     100 |     100 |                   
+  cadastrar-clinica.dto.ts          |     100 |      100 |     100 |     100 |                   
+  cadastrar-paciente.dto.ts         |     100 |      100 |     100 |     100 |                   
+  cadastrar-profissional.dto.ts     |     100 |      100 |     100 |     100 |                   
+  dados-acesso.dto.ts               |     100 |      100 |     100 |     100 |                   
+  recuperar-senha.dto.ts            |     100 |      100 |     100 |     100 |                   
+  trocar-senha.dto.ts               |     100 |      100 |     100 |     100 |                   
+ src/aviso                          |     100 |    84.09 |     100 |     100 |                   
+  aviso-clinica.controller.ts       |     100 |       75 |     100 |     100 | 10-29             
+  aviso.controller.ts               |     100 |       75 |     100 |     100 | 10-29             
+  aviso.module.ts                   |     100 |      100 |     100 |     100 |                   
+  aviso.service.ts                  |     100 |       95 |     100 |     100 | 6                 
+ src/aviso/dto                      |     100 |      100 |     100 |     100 |                   
+  aviso.dto.ts                      |     100 |      100 |     100 |     100 |                   
+ src/clinica                        |     100 |    93.19 |     100 |     100 |                   
+  clinica.controller.ts             |     100 |       75 |     100 |     100 | 16-145            
+  clinica.module.ts                 |     100 |      100 |     100 |     100 |                   
+  clinica.service.ts                |     100 |    98.26 |     100 |     100 | 8                 
+ src/clinica/dto                    |     100 |      100 |     100 |     100 |                   
+  atribuir-profissional.dto.ts      |     100 |      100 |     100 |     100 |                   
+  atualizar-status-pagamento.dto.ts |     100 |      100 |     100 |     100 |                   
+  buscar-clinicas.dto.ts            |     100 |      100 |     100 |     100 |                   
+  definir-valor-consulta.dto.ts     |     100 |      100 |     100 |     100 |                   
+  listar-pacientes.dto.ts           |     100 |      100 |     100 |     100 |                   
+  responder-vinculo-clinica.dto.ts  |     100 |      100 |     100 |     100 |                   
+  solicitar-vinculo-clinica.dto.ts  |     100 |      100 |     100 |     100 |                   
+ src/common                         |     100 |    89.28 |     100 |     100 |                   
+  documento.validators.ts           |     100 |      100 |     100 |     100 |                   
+  documentos.util.ts                |     100 |     87.5 |     100 |     100 | 20,39,47          
+ src/database                       |     100 |       75 |     100 |     100 |                   
+  database.module.ts                |     100 |      100 |     100 |     100 |                   
+  database.service.ts               |     100 |       75 |     100 |     100 | 9                 
+ src/disponibilidade                |     100 |    93.02 |     100 |     100 |                   
+  disponibilidade.controller.ts     |     100 |       75 |     100 |     100 | 11-38             
+  disponibilidade.module.ts         |     100 |      100 |     100 |     100 |                   
+  disponibilidade.service.ts        |     100 |    95.94 |     100 |     100 | 7,30              
+ src/disponibilidade/dto            |     100 |      100 |     100 |     100 |                   
+  editar-slot.dto.ts                |     100 |      100 |     100 |     100 |                   
+  salvar-disponibilidade.dto.ts     |     100 |      100 |     100 |     100 |                   
+ src/email                          |     100 |       75 |     100 |     100 |                   
+  email.module.ts                   |     100 |      100 |     100 |     100 |                   
+  email.service.ts                  |     100 |       75 |     100 |     100 | 10                
+ src/pdf                            |     100 |      100 |     100 |     100 |                   
+  pdf.module.ts                     |     100 |      100 |     100 |     100 |                   
+  pdf.service.ts                    |     100 |      100 |     100 |     100 |                   
+ src/profissional                   |     100 |    91.86 |     100 |     100 |                   
+  profissional.controller.ts        |     100 |       75 |     100 |     100 | 13-93             
+  profissional.module.ts            |     100 |      100 |     100 |     100 |                   
+  profissional.service.ts           |     100 |    96.96 |     100 |     100 | 7,452             
+ src/profissional/dto               |     100 |      100 |     100 |     100 |                   
+  atualizar-status-pagamento.dto.ts |     100 |      100 |     100 |     100 |                   
+  buscar-profissionais.dto.ts       |     100 |      100 |     100 |     100 |                   
+  criar-paciente-gerado.dto.ts      |     100 |      100 |     100 |     100 |                   
+  definir-valor-consulta.dto.ts     |     100 |      100 |     100 |     100 |                   
+ src/prontuario                     |     100 |     90.9 |     100 |     100 |                   
+  prontuario.controller.ts          |     100 |       75 |     100 |     100 | 12-56             
+  prontuario.module.ts              |     100 |      100 |     100 |     100 |                   
+  prontuario.service.ts             |     100 |    96.87 |     100 |     100 | 6                 
+ src/prontuario/dto                 |     100 |      100 |     100 |     100 |                   
+  criar-evolucao.dto.ts             |     100 |      100 |     100 |     100 |                   
+  editar-evolucao.dto.ts            |     100 |      100 |     100 |     100 |                   
+ src/relatorio                      |     100 |    84.84 |     100 |     100 |                   
+  relatorio.controller.ts           |     100 |       75 |     100 |     100 | 9-48              
+  relatorio.module.ts               |     100 |      100 |     100 |     100 |                   
+  relatorio.service.ts              |     100 |    90.47 |     100 |     100 | 7                 
+ src/relatorio-clinica              |     100 |    84.61 |     100 |     100 |                   
+  relatorio-clinica.controller.ts   |     100 |       75 |     100 |     100 | 9-58              
+  relatorio-clinica.module.ts       |     100 |      100 |     100 |     100 |                   
+  relatorio-clinica.service.ts      |     100 |    88.88 |     100 |     100 | 7,22              
+ src/vinculo                        |     100 |    92.04 |     100 |     100 |                   
+  vinculo.controller.ts             |     100 |       75 |     100 |     100 | 12-93             
+  vinculo.module.ts                 |     100 |      100 |     100 |     100 |                   
+  vinculo.service.ts                |     100 |    98.43 |     100 |     100 | 10                
+ src/vinculo/dto                    |     100 |      100 |     100 |     100 |                   
+  responder-vinculo.dto.ts          |     100 |      100 |     100 |     100 |                   
+  situacao-vinculo.dto.ts           |     100 |      100 |     100 |     100 |                   
+  solicitar-vinculo.dto.ts          |     100 |      100 |     100 |     100 |                   
+------------------------------------|---------|----------|---------|---------|-------------------
+
+Test Suites: 32 passed, 32 total
+Tests:       534 passed, 534 total
+Snapshots:   0 total
+Time:        6.961 s
+Ran all test suites.
