@@ -6,7 +6,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
     app.enableCors({
-    origin: 'http://localhost:5173',   // <-- o endereço do SEU front (vou confirmar com você)
+    origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',   // <-- MUDOU: em producao usa FRONTEND_URL do .env
     credentials: true,
   });
  
