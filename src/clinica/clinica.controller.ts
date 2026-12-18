@@ -186,4 +186,12 @@ export class ClinicaController {
     return this.clinicaService.encerrarVinculoProfissional(req.user.userId, idProfissional);   
   }                                                         
 
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('painel-hoje')
+  async painelHoje(@Request() req: any) {
+    return this.clinicaService.painelHoje(req.user.userId);
+  }
+
 }

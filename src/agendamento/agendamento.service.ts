@@ -839,4 +839,52 @@ async responderSolicitacao(
 
 
 
+
+  async criarComoProfissional(
+    idUsuario: string,
+    dados: { idPaciente: string; data: string; horaInicio: string; horaFim: string },
+  ): Promise<any> {
+    // 1. traduz o usuario logado -> id do profissional
+    const profResult = await this.db.query(
+      `SELECT id FROM profissional WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const profissional = profResult.rows[0];
+    if (!profissional) {
+      throw new NotFoundException('Profissional não encontrado');
+    }
+
+    // contexto AUTONOMO (sem clinica) -> exige vinculo direto ATIVO com o paciente
+    await this.validarAcesso(dados.idPaciente, profissional.id, null);
+
+    // 2. confere que o horario esta REALMENTE disponivel (mesma logica do dia)
+    const horarios = await this.disponibilidadeService.horariosDoDia(
+      profissional.id,
+      dados.data,
+    );
+    const slot = horarios.find((h) => h.hora_inicio === dados.horaInicio);
+    if (!slot) {
+      throw new BadRequestException('Horário inválido para esse dia');
+    }
+    if (!slot.disponivel) {
+      throw new ConflictException('Este horário não está mais disponível');
+    }
+
+    // 3. cria o agendamento ja CONFIRMADO (o profissional e quem marca), autonomo (id_clinica NULL)
+    try {
+      const resultado = await this.db.query(
+        `INSERT INTO agendamento (id_profissional, id_paciente, id_clinica, data, hora_inicio, hora_fim, status)
+         VALUES ($1, $2, NULL, $3, $4, $5, 'CONFIRMADO')
+         RETURNING id, data::text, hora_inicio, hora_fim, status`,
+        [profissional.id, dados.idPaciente, dados.data, dados.horaInicio, dados.horaFim],
+      );
+      return resultado.rows[0];
+    } catch (erro: any) {
+      if (erro?.code === '23505') {
+        throw new ConflictException('Este horário acabou de ser ocupado');
+      }
+      throw erro;
+    }
+  }
+
 }

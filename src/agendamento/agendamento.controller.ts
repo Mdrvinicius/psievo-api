@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { CriarAgendamentoDto } from './dto/criar-agendamento.dto';
+import { CriarAgendamentoProfissionalDto } from './dto/criar-agendamento-profissional.dto';
 import { ResponderAgendamentoDto } from './dto/responder-agendamento.dto';
 import { ReagendarAgendamentoDto } from './dto/reagendar-agendamento.dto';
 import { ResponderSolicitacaoDto } from './dto/responder-solicitacao.dto';
@@ -150,6 +151,14 @@ export class AgendamentoController {
     @Body() dados: ResponderSolicitacaoDto,     
   ) {                                          
     return this.agendamentoService.responderSolicitacao(req.user.userId, idSolicitacao, dados.acao);   
+  }
+
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('PROFISSIONAL')
+  @Post('profissional')
+  async criarComoProfissional(@Request() req: any, @Body() dados: CriarAgendamentoProfissionalDto) {
+    return this.agendamentoService.criarComoProfissional(req.user.userId, dados);
   }
 
 }

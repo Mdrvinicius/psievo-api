@@ -878,4 +878,63 @@ async detalheProfissional(idUsuario: string, idProfissional: string): Promise<an
 
 
 
+
+  async painelHoje(idUsuario: string): Promise<any> {
+    // traduz o usuario logado -> id da clinica
+    const adminResult = await this.db.query(
+      `SELECT id_clinica FROM administrador WHERE id_usuario = $1`,
+      [idUsuario],
+    );
+    const admin = adminResult.rows[0];
+    if (!admin) {
+      throw new NotFoundException('Clínica não encontrada');
+    }
+    const idClinica = admin.id_clinica;
+
+    // agenda de hoje (status ativos) com nomes de paciente e profissional
+    const agendaResult = await this.db.query(
+      `SELECT a.id, a.hora_inicio, a.status,
+              pac.nome AS nome_paciente,
+              prof.nome AS nome_profissional
+         FROM agendamento a
+         JOIN paciente pac ON pac.id = a.id_paciente
+         JOIN profissional prof ON prof.id = a.id_profissional
+        WHERE a.id_clinica = $1
+          AND a.data = CURRENT_DATE
+          AND a.status NOT IN ('CANCELADO', 'REAGENDADO')
+        ORDER BY a.hora_inicio`,
+      [idClinica],
+    );
+    const agenda = agendaResult.rows;
+
+    const atendimentosHoje = agenda.length;
+    const confirmados = agenda.filter(
+      (a: any) => a.status === 'CONFIRMADO' || a.status === 'REALIZADO',
+    ).length;
+    const pendentes = agenda.filter((a: any) => a.status === 'AGENDADO').length;
+
+    // profissionais distintos atendendo hoje (nome + quantidade)
+    const profissionaisResult = await this.db.query(
+      `SELECT prof.id, prof.nome, COUNT(*)::int AS consultas
+         FROM agendamento a
+         JOIN profissional prof ON prof.id = a.id_profissional
+        WHERE a.id_clinica = $1
+          AND a.data = CURRENT_DATE
+          AND a.status NOT IN ('CANCELADO', 'REAGENDADO')
+        GROUP BY prof.id, prof.nome
+        ORDER BY prof.nome`,
+      [idClinica],
+    );
+    const profissionais = profissionaisResult.rows;
+
+    return {
+      atendimentosHoje,
+      profissionaisAtendendo: profissionais.length,
+      confirmados,
+      pendentes,
+      agenda,
+      profissionais,
+    };
+  }
+
 }
